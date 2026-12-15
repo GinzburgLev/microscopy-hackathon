@@ -1,0 +1,184 @@
+# TEM thickness from trusted annotated centerlines
+
+The sole estimator is now **joint boundary tracking**. The independent FWHM
+and paired-edge functions, dispatch options, and their tests have been removed.
+Existing result files are retained as historical comparisons: in particular,
+`*_thickness_edges.csv` is **not** an output of the current tracker.
+
+## Run
+
+```bash
+pip install -e .
+python masked_image_analysis.py
+```
+
+All run settings are in [`masked_image_analysis.json`](./masked_image_analysis.json).
+No command-line parameters are required. The former CLI switches and duplicated
+numeric defaults have been removed. Edit the JSON to select the dataset, image,
+output directory, ROI, display behavior and tuning values.
+
+The supplied configuration selects image 05, bright polarity, contrast 0.02,
+width penalty 0.1 and the upper ROI, saving to `results/thickness/tuned/`.
+Paths are resolved relative to the **configuration file**, not the terminal's
+working directory. Image IDs match filenames, not list indices: image 5 means
+`Os80_IIb_05`. The loader pairs Event1 source images with Event2 masks by ID.
+
+Configuration groups:
+
+- Top level: `data_dir`, `image_id`, `output_dir`, `roi_px`, `show`.
+  Set `roi_px` to `null` to skip the ROI plot; its order is
+  `[xmin, xmax, ymin, ymax]` in pixels. Set `show` to `true` for interactive plots.
+- `sampling`: profile spacing, tangent fitting, profile extent and tangent-ribbon
+  averaging (`average_nm`). A separate minimum path-length setting is unnecessary:
+  paths shorter than the tangent endpoint margins naturally have no samples.
+- `tracking`: normal/along smoothing, width bounds, continuity, centering,
+  polarity, evidence thresholds and the width penalty.
+
+These are trusted configuration values: there is no custom numeric/range
+validation. Image-shape, finite-intensity, calibration, registration and
+usable-contrast checks remain because they concern the input data.
+Algorithmic constants (e.g. gradient normalization and grid construction) and
+plot styling remain in code; they are not experiment-specific tuning settings.
+Each result JSON includes the full configuration snapshot for reproducibility.
+
+For programmatic use, `load_config()` reads the default file. Construct
+`SamplingParameters(**config['sampling'])` and
+`TrackingParameters(**config['tracking'])` and pass those objects to
+`measure_thickness`. An alternate config can be loaded by calling
+`main(path_to_config)` from Python; no additional CLI is maintained.
+
+## Why a broader pair can win
+
+The previous tracking cost rewarded strong, correctly signed gradients, smooth
+boundary paths, and an edge-pair midpoint near the trusted centerline. It did
+**not** prefer a narrow pair over an equally centered, equally continuous broad
+pair. Consequently, stronger outer transitions could win.
+
+The new nonnegative `tracking.width_penalty` adds a soft cost proportional to
+**total width**, independent of mask width. At each centerline position the
+image/prior cost is:
+
+```text
+-asinh(left_signed_gradient / scale)
+-asinh(right_signed_gradient / scale)
++ (pair_midpoint_nm / track_center_tolerance_nm)^2
++ track_width_penalty * total_width_nm / 100
+```
+
+A quadratic boundary-motion cost couples successive positions. Dynamic
+programming solves the discrete paired-boundary problem over the whole path.
+`scale` is the larger of `min_gradient` and a robust gradient scale computed
+from the smoothed strip. The width penalty is dimensionless cost per 100 nm;
+its numerical value is not a physical thickness or a confidence probability.
+
+Penalty **0** preserves the prior tracking objective; the supplied JSON uses **0.1**. Positive values
+express your preference for nearer competing boundaries. This is a soft
+preference, not a hard width cap or a rule that always picks the narrowest peak.
+Excessive penalties can choose weak/non-edge states near the minimum width:
+those are flagged when support is insufficient or a search bound is reached.
+
+## Parameters to tune, in order
+
+| JSON key | Supplied value | Effect and suggested comparison |
+| --- | --- | --- |
+| `tracking.width_penalty` | 0.1 | Main new control for competing inner/outer pairs. Compare 0, 0.05, 0.1, 0.15, 0.25 before trying larger values. |
+| `tracking.smooth_nm` | 15 | Gaussian sigma **across** the feature. Compare 8 and 15 nm; lower values can preserve close transitions but also reveal texture/noise. |
+| `tracking.along_nm` | 200 | Gaussian sigma **along** the straightened feature. Compare 100, 200, 300 nm for noise versus lost local variation. |
+| `tracking.continuity_nm` | 15 | Boundary-motion scale per reference 80 nm arc step. Smaller = stronger continuity. Compare 10, 15, 25 nm. Stronger continuity can also lock onto a wrong smooth outer pair. |
+| `tracking.center_tolerance_nm` | 25 | Soft allowance for pair-midpoint offset. Compare 15 and 25 nm when centering is trusted. Cannot distinguish two pairs with the same midpoint. |
+| `tracking.max_width_nm` | 600 | Hard total-width bound; each side is searched out to half this value. Reduce only with a defensible physical upper bound; otherwise legitimate wide regions are censored. |
+| `tracking.min_width_nm` | 30 | Lower total-width bound, also setting each side's minimum distance to half this value. Do not lower it just to obtain tiny apparent widths below image resolution. |
+| `sampling.average_nm` | 60 | Median-ribbon half-length along the local tangent. Compare 30 and 60 nm near curvature or texture; 0 disables it. |
+
+**Support flags, not a substitute for edge selection:** `tracking.min_contrast` (default
+0.02, in units of the source 1st–99th percentile intensity range) is applied
+*after* tracking. Lowering it does not select different boundaries; it only
+changes which candidate widths enter the histogram. `tracking.min_gradient` (default
+0.0005 normalized intensity/nm) checks gradient support and also sets the floor
+for image-cost scaling, so it can affect the balance with the priors.
+
+Geometry parameters: `sampling.spacing_nm 80` controls sampling, `sampling.tangent_radius_nm
+200` controls orientation fitting, and `sampling.half_length_nm 500` controls normal
+profile extent. Keep these fixed while comparing scoring parameters. Sampling
+changes the discretization as well as which positions are measured. A poor
+normal on a bend can inflate widths; that is an orientation issue, not a reason
+to increase the width penalty.
+
+## Sensitivity check on image 05
+
+The new requested neighborhood was inspected over x=1100–1400, y=270–410 px;
+the annotated band in that window lies mostly near y=360–380 px. These are
+**pixel coordinates**, not nm; source calibration is approximately 15.61 nm/px.
+The following uses sigma 15 nm with the other settings held fixed:
+
+| Width penalty | Median candidate width in new ROI | Supported / sampled, new ROI | Supported / sampled, previous ROI |
+| --- | --- | --- | --- |
+| 0 | 512 nm | 25 / 60 | 29 / 80 |
+| 0.05 | 512 nm | 25 / 60 | 29 / 80 |
+| 0.1 | 246 nm | 19 / 60 | 29 / 80 |
+| 0.15 | 242 nm | 19 / 60 | 22 / 80 |
+| 0.25 | 242 nm | 19 / 60 | 9 / 80 |
+| 0.5 | 231 nm | 19 / 60 | 8 / 80 |
+| 1 | 46 nm | 7 / 60 | 5 / 80 |
+| 2 | 31 nm | 0 / 60 | 0 / 80 |
+
+The previous ROI is x=900–1050, y=1250–1650 px. Its median candidate width stays
+about 254 nm for penalties 0, 0.05, and 0.1. Thus **0.1 is a useful starting
+comparison**, not a proven global optimum. Larger penalties damage that ROI and
+can push candidates to the lower search bound. Do not optimize the smallest
+median or the largest acceptance count: inspect boundaries against source data
+in multiple representative regions, preferably with manually identified pairs.
+
+Saved comparisons in [`results/thickness/tuning/`](./results/thickness/tuning/):
+
+- [`two_roi_comparison.png`](./results/thickness/tuning/two_roi_comparison.png):
+  controlled comparison of penalties 0, 0.1, 0.25, 0.5 in both regions.
+- [`boundary_sensitivity.png`](./results/thickness/tuning/boundary_sensitivity.png):
+  wider penalty/smoothing sweep, including the over-regularized cases.
+- [`summary.csv`](./results/thickness/tuning/summary.csv) and
+  [`summary.json`](./results/thickness/tuning/summary.json): candidate and
+  supported medians/counts. Median *candidate* widths include uncertain states.
+- Per-setting full-image measurement CSV and JSON parameter records.
+
+## Outputs and interpretation
+
+Outputs are named `*_thickness_tracked` under the configured `output_dir`:
+
+- `.png`: source/mask/skeleton, supported width segments, supported-only histogram,
+  and example smoothed profiles. Orange dotted segments are uncertain candidates.
+- `.csv`: every sampled position, physical-space normal, `feature_id`, `arc_nm`,
+  width/boundary offsets in nm, contrast and status.
+- `.json`: filenames, calibration, all analysis parameters, status counts,
+  supported-only summary statistics, and ROI counts if requested.
+- `_continuity.png`: raw straightened source and width versus arc length for
+  the path with the most ROI samples (or the longest sampled path without ROI).
+- `_roi.png`: zoomed image panels; histogram/examples still cover the whole image.
+
+Use a separate output directory for each experiment to preserve baseline files.
+
+The mask determines only centerline position/orientation. After skeletonization,
+short paths and junction neighborhoods are omitted; source/mask axes must match
+and be regularly sampled. Sampling handles anisotropic pixels, aligns normal
+signs, and median-averages a short tangent ribbon before along/across smoothing.
+Tracking does not couple disconnected paths, cross out-of-image runs, or impose
+a periodic closed-loop seam. The boundary grid is approximately half-pixel
+spaced, coarsened to at most about 128 distances per side for small-pixel images.
+Normal search extent must include the maximum half-width plus contrast margins.
+
+`low_support` and `search_limit` retain finite candidate widths for inspection,
+but **do not enter the histogram**. A continuous candidate through a weak gap
+is not independent evidence that the gap has been measured. Widths are apparent
+image boundary separations, not PSF-corrected physical thicknesses. The new
+narrowness prior can introduce downward bias. Neighboring profiles are correlated;
+histograms approximately weight features by sampled length, and rejection biases
+the represented population. Summary statistics are descriptive.
+
+## Tests
+
+```bash
+python -m unittest -v test_masked_image_analysis
+```
+
+Tests cover polarity, known and varying widths, transient and persistent competing
+boundaries, missing evidence, the width-prior trade-off, support thresholds,
+image sampling, normal orientation and invalid image calibration.

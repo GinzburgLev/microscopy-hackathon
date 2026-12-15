@@ -1,0 +1,46 @@
+{
+  "source": "data/TEM_nxs_files/Os80_IIb_05.nxs",
+  "parameters": {
+    "spacing_nm": 80.0,
+    "tangent_radius_nm": 200.0,
+    "half_length_nm": 500.0,
+    "smooth_nm": 15,
+    "min_contrast": 0.02,
+    "polarity": "bright",
+    "min_feature_length_nm": 200.0,
+    "min_gradient": 0.0005,
+    "track_along_nm": 200.0,
+    "track_min_width_nm": 30.0,
+    "track_max_width_nm": 600.0,
+    "track_continuity_nm": 15.0,
+    "track_center_tolerance_nm": 25.0,
+    "track_average_nm": 60.0,
+    "track_width_penalty": 0.5,
+    "pixel_width_nm": 15.6100340973353,
+    "pixel_height_nm": 15.6100340973353
+  },
+  "summary": {
+    "smooth_nm": 15,
+    "track_width_penalty": 0.5,
+    "roi_px": [
+      1100,
+      1400,
+      270,
+      410
+    ],
+    "candidate_median_nm": 230.7692307692308,
+    "supported_median_nm": 246.1538461538462,
+    "counts": {
+      "ok": 19,
+      "low_support": 41
+    },
+    "previous_roi_candidate_median_nm": 61.53846153846155,
+    "previous_roi_counts": {
+      "ok": 8,
+      "low_support": 35,
+      "search_limit": 37
+    }
+  },
+  "annotation": "data/TEM_nxs_files/Os80_IIb_05_Basallamina.nxs",
+  "method": "tracked"
+}
