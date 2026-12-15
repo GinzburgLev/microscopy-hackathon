@@ -79,19 +79,19 @@ class NexusImage:
 class NexusImageDataset:
     """Load the original TEM Event1 images from a data folder."""
 
-    def __init__(self, data_dir: str | Path) -> None:
+    def __init__(self, data_dir: str | Path = "data/TEM_nxs_files") -> None:
         self.data_dir = Path(data_dir)
         if not self.data_dir.is_dir():
             raise FileNotFoundError(f"TEM NeXus folder not found: {self.data_dir}")
 
         paths = sorted(path for path in self.data_dir.glob("Os80_IIb_??.nxs") if path.is_file())
-        self.images = [NexusImage(path, event=1) for path in paths]
+        self.images = {int(path.stem.split("_")[2]): NexusImage(path, event=1) for path in paths}
 
         paths2 = sorted(path for path in self.data_dir.glob("Os80_IIb_??_*mina.nxs") if path.is_file())
         self.annotations = {int(path.stem.split("_")[2]): NexusImage(path, event=2) for path in paths2}
 
 
 if __name__ == "__main__":
-    dataset = NexusImageDataset("data/TEM_nxs_files")
+    dataset = NexusImageDataset()
     dataset.images[5].save_png("5.png")
     dataset.annotations[5].save_png("5a.png")
