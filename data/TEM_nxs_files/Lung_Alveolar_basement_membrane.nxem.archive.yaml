@@ -1,0 +1,89 @@
+data:
+  m_def: emingest_nomad.schema_packages.tem.TEMConversion
+  name: 'Lung_Alveolar_basement_membrane: NXem conversion'
+  datetime: '2026-12-09T08:47:12+00:00'
+  description: '<p>Conversion of 10 data file(s) to NeXus NXem with pynxtools (reader <code>tem</code> of emingest 0.5.8:
+    pynxtools-em with a rosettasciio fallback); 10 converted.</p>'
+  eln_entry: ../upload/archive/mainfile/nxs_files/Lung_Alveolar_basement_membrane.archive.yaml#/data
+  software: emingest 0.5.8
+  conversions:
+  - name: Os80_IIb_17_Basallamina.tif
+    input_files:
+    - TIF_files/Os80_IIb_17_Basallamina.tif
+    nxem_file: nxs_files/Os80_IIb_17_Basallamina.nxs
+    status: ok
+    message: valid
+    validation_warnings: 0
+    runtime: 9.8
+  - name: Os80_IIb_18_bearbeitet_Ebenen.tif
+    input_files:
+    - TIF_files/Os80_IIb_18_bearbeitet_Ebenen.tif
+    nxem_file: nxs_files/Os80_IIb_18_bearbeitet_Ebenen.nxs
+    status: ok
+    message: valid
+    validation_warnings: 0
+    runtime: 11.1
+  - name: Os80_IIb_18_bearbeitet_eine_Ebene.tif
+    input_files:
+    - TIF_files/Os80_IIb_18_bearbeitet_eine_Ebene.tif
+    nxem_file: nxs_files/Os80_IIb_18_bearbeitet_eine_Ebene.nxs
+    status: ok
+    message: valid
+    validation_warnings: 0
+    runtime: 10.2
+  - name: Os80_IIb_26_Basallamina.tif
+    input_files:
+    - TIF_files/Os80_IIb_26_Basallamina.tif
+    nxem_file: nxs_files/Os80_IIb_26_Basallamina.nxs
+    status: ok
+    message: valid
+    validation_warnings: 0
+    runtime: 9.6
+  - name: Os80_IIb_28_Basallmina.tif
+    input_files:
+    - TIF_files/Os80_IIb_28_Basallmina.tif
+    nxem_file: nxs_files/Os80_IIb_28_Basallmina.nxs
+    status: ok
+    message: valid
+    validation_warnings: 0
+    runtime: 9.6
+  - name: Os80_IIb_38_Basallamina.tif
+    input_files:
+    - TIF_files/Os80_IIb_38_Basallamina.tif
+    nxem_file: nxs_files/Os80_IIb_38_Basallamina.nxs
+    status: ok
+    message: valid
+    validation_warnings: 0
+    runtime: 10.1
+  - name: Os80_IIb_39_Basallamina.tif
+    input_files:
+    - TIF_files/Os80_IIb_39_Basallamina.tif
+    nxem_file: nxs_files/Os80_IIb_39_Basallamina.nxs
+    status: ok
+    message: valid
+    validation_warnings: 0
+    runtime: 9.7
+  - name: Os80_IIb_44_Basallamina.tif
+    input_files:
+    - TIF_files/Os80_IIb_44_Basallamina.tif
+    nxem_file: nxs_files/Os80_IIb_44_Basallamina.nxs
+    status: ok
+    message: valid
+    validation_warnings: 0
+    runtime: 9.5
+  - name: Os80_IIb_44_Mask.tif
+    input_files:
+    - TIF_files/Os80_IIb_44_Mask.tif
+    nxem_file: nxs_files/Os80_IIb_44_Mask.nxs
+    status: ok
+    message: valid
+    validation_warnings: 0
+    runtime: 8.6
+  - name: Os80_IIb_46_Basallamina.tif
+    input_files:
+    - TIF_files/Os80_IIb_46_Basallamina.tif
+    nxem_file: nxs_files/Os80_IIb_46_Basallamina.nxs
+    status: ok
+    message: valid
+    validation_warnings: 0
+    runtime: 9.7

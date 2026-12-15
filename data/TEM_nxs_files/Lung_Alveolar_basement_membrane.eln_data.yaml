@@ -1,0 +1,218 @@
+entry:
+  experiment_alias: Lung – Alveolar basement membrane
+  start_time: '2026-11-06T12:07:32+01:00'
+  end_time: '2026-11-06T12:07:32+01:00'
+  experiment_description: 'The central question:
+
+
+    Can artificial intelligence learn not only to recognize basement membranes, but
+    also to automatically quantify their structural changes and reveal new morphological
+    patterns across different organs?
+
+
+    TEM-Metaddaten:
+
+
+    |
+
+
+    Parameter
+
+
+    |
+
+
+    TEM
+
+
+    |
+
+
+    SBF-SEM
+
+
+    |
+
+
+    Imaging technique
+
+
+    |
+
+
+    Conventional TEM
+
+
+    |
+
+
+    SBF-SEM
+
+
+    |
+
+
+    Image dimensions
+
+
+    |
+
+
+    2048 × 2105 px
+
+
+    |
+
+
+    4638 × 4068 px
+
+
+    |
+
+
+    Pixel size (X/Y)
+
+
+    |
+
+
+    15.61 nm
+
+
+    |
+
+
+    7 nm
+
+
+    |
+
+
+    Spatial sampling
+
+
+    |
+
+
+    64.06 px/µm
+
+
+    |
+
+
+    142.86 px/µm
+
+
+    |
+
+
+    Physical dimensions
+
+
+    |
+
+
+    31.97 × 32.86 µm
+
+
+    |
+
+
+    32.47 × 28.48 µm
+
+
+    |
+
+
+    Section thickness
+
+
+    |
+
+
+    Approx. 70 nm
+
+
+    |
+
+
+    Approx. 70 nm
+
+
+    |
+
+
+    Image type
+
+
+    |
+
+
+    8-bit grayscale
+
+
+    |
+
+
+    8-bit grayscale
+
+
+    |
+
+
+    File size
+
+
+    |
+
+
+    4.1 MB
+
+
+    |
+
+
+    18 MB'
+sample:
+  name: Os80_IIb
+  physical_form: other
+  is_simulation: false
+  preparation_date: '2026-11-01T00:00:00+01:00'
+  chemical_formula: HONCPS
+  atom_types: H, O, N, C, P, S
+  thickness:
+    value: 50.0
+    unit: nm
+  description: The lungs contain millions of tiny air sacs called alveoli, which enable
+    the exchange of oxygen and carbon dioxide between air and blood. The basement
+    membrane is located beneath the alveolar epithelial cells and the endothelial
+    cells lining the adjacent capillaries. At the thinnest parts of the blood-air
+    barrier, these two basement membranes can merge into a single shared layer.
+project:
+  name: AI-Powered Basement Membrane Segmentation and Quantification
+user:
+- name: Christoph Koch
+  affiliation: Humboldt-Universität zu Berlin
+  nomad_user_id: 0cf9fd8d-a749-4ede-9e71-de0a95f22b31
+- name: Sara Timm
+  affiliation: Charité
+  orcid: https://orcid.org/0000-0002-9937-4568
+  role: operator
+  nomad_user_id: 7b58b808-bf70-48b6-83d1-a9b2534885ff
+- name: Matthias Ochs
+  affiliation: Charité
+  orcid: https://orcid.org/0000-0002-0936-6979
+  role: analysis
+instrument:
+  name: Zeiss TEM 80 kV
+  location: Charité
+  type: tem
+  vendor: Zeiss
+  model: ZEISS906
+  emitter_type: thermionic (LaB6)
+  voltage:
+    value: 80.0
+    unit: kV
+  detectors:
+  - Troendle Restlicht Verstaerkersysteme TRS USB (2048x2048
+  - v.605.0/474.0) (CCD)

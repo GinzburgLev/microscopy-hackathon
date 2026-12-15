@@ -1,0 +1,149 @@
+workflow2:
+  name: 'Lung_Alveolar_basement_membrane: TEM data -> NXem'
+  inputs:
+  - name: metadata (ELN)
+    section: ../upload/archive/mainfile/nxs_files/Lung_Alveolar_basement_membrane.archive.yaml#/data
+  - name: Os80_IIb_17_Basallamina.tif
+    section: ../upload/archive/mainfile/nxs_files/Lung_Alveolar_basement_membrane.archive.yaml#/data/data_files/0
+  - name: Os80_IIb_18_bearbeitet_Ebenen.tif
+    section: ../upload/archive/mainfile/nxs_files/Lung_Alveolar_basement_membrane.archive.yaml#/data/data_files/1
+  - name: Os80_IIb_18_bearbeitet_eine_Ebene.tif
+    section: ../upload/archive/mainfile/nxs_files/Lung_Alveolar_basement_membrane.archive.yaml#/data/data_files/2
+  - name: Os80_IIb_26_Basallamina.tif
+    section: ../upload/archive/mainfile/nxs_files/Lung_Alveolar_basement_membrane.archive.yaml#/data/data_files/3
+  - name: Os80_IIb_28_Basallmina.tif
+    section: ../upload/archive/mainfile/nxs_files/Lung_Alveolar_basement_membrane.archive.yaml#/data/data_files/4
+  - name: Os80_IIb_38_Basallamina.tif
+    section: ../upload/archive/mainfile/nxs_files/Lung_Alveolar_basement_membrane.archive.yaml#/data/data_files/5
+  - name: Os80_IIb_39_Basallamina.tif
+    section: ../upload/archive/mainfile/nxs_files/Lung_Alveolar_basement_membrane.archive.yaml#/data/data_files/6
+  - name: Os80_IIb_44_Basallamina.tif
+    section: ../upload/archive/mainfile/nxs_files/Lung_Alveolar_basement_membrane.archive.yaml#/data/data_files/7
+  - name: Os80_IIb_44_Mask.tif
+    section: ../upload/archive/mainfile/nxs_files/Lung_Alveolar_basement_membrane.archive.yaml#/data/data_files/8
+  - name: Os80_IIb_46_Basallamina.tif
+    section: ../upload/archive/mainfile/nxs_files/Lung_Alveolar_basement_membrane.archive.yaml#/data/data_files/9
+  outputs:
+  - name: Os80_IIb_17_Basallamina.nxs
+    section: ../upload/archive/mainfile/nxs_files/Os80_IIb_17_Basallamina.nxs#/data
+  - name: Os80_IIb_18_bearbeitet_Ebenen.nxs
+    section: ../upload/archive/mainfile/nxs_files/Os80_IIb_18_bearbeitet_Ebenen.nxs#/data
+  - name: Os80_IIb_18_bearbeitet_eine_Ebene.nxs
+    section: ../upload/archive/mainfile/nxs_files/Os80_IIb_18_bearbeitet_eine_Ebene.nxs#/data
+  - name: Os80_IIb_26_Basallamina.nxs
+    section: ../upload/archive/mainfile/nxs_files/Os80_IIb_26_Basallamina.nxs#/data
+  - name: Os80_IIb_28_Basallmina.nxs
+    section: ../upload/archive/mainfile/nxs_files/Os80_IIb_28_Basallmina.nxs#/data
+  - name: Os80_IIb_38_Basallamina.nxs
+    section: ../upload/archive/mainfile/nxs_files/Os80_IIb_38_Basallamina.nxs#/data
+  - name: Os80_IIb_39_Basallamina.nxs
+    section: ../upload/archive/mainfile/nxs_files/Os80_IIb_39_Basallamina.nxs#/data
+  - name: Os80_IIb_44_Basallamina.nxs
+    section: ../upload/archive/mainfile/nxs_files/Os80_IIb_44_Basallamina.nxs#/data
+  - name: Os80_IIb_44_Mask.nxs
+    section: ../upload/archive/mainfile/nxs_files/Os80_IIb_44_Mask.nxs#/data
+  - name: Os80_IIb_46_Basallamina.nxs
+    section: ../upload/archive/mainfile/nxs_files/Os80_IIb_46_Basallamina.nxs#/data
+  - name: conversion record
+    section: ../upload/archive/mainfile/nxs_files/Lung_Alveolar_basement_membrane.nxem.archive.yaml#/data
+  tasks:
+  - m_def: nomad.datamodel.metainfo.workflow.Task
+    name: 'NXem: Os80_IIb_17_Basallamina.tif'
+    inputs:
+    - name: Os80_IIb_17_Basallamina.tif
+      section: ../upload/archive/mainfile/nxs_files/Lung_Alveolar_basement_membrane.archive.yaml#/data/data_files/0
+    - name: metadata (ELN)
+      section: ../upload/archive/mainfile/nxs_files/Lung_Alveolar_basement_membrane.archive.yaml#/data
+    outputs:
+    - name: Os80_IIb_17_Basallamina.nxs
+      section: ../upload/archive/mainfile/nxs_files/Os80_IIb_17_Basallamina.nxs#/data
+  - m_def: nomad.datamodel.metainfo.workflow.Task
+    name: 'NXem: Os80_IIb_18_bearbeitet_Ebenen.tif'
+    inputs:
+    - name: Os80_IIb_18_bearbeitet_Ebenen.tif
+      section: ../upload/archive/mainfile/nxs_files/Lung_Alveolar_basement_membrane.archive.yaml#/data/data_files/1
+    - name: metadata (ELN)
+      section: ../upload/archive/mainfile/nxs_files/Lung_Alveolar_basement_membrane.archive.yaml#/data
+    outputs:
+    - name: Os80_IIb_18_bearbeitet_Ebenen.nxs
+      section: ../upload/archive/mainfile/nxs_files/Os80_IIb_18_bearbeitet_Ebenen.nxs#/data
+  - m_def: nomad.datamodel.metainfo.workflow.Task
+    name: 'NXem: Os80_IIb_18_bearbeitet_eine_Ebene.tif'
+    inputs:
+    - name: Os80_IIb_18_bearbeitet_eine_Ebene.tif
+      section: ../upload/archive/mainfile/nxs_files/Lung_Alveolar_basement_membrane.archive.yaml#/data/data_files/2
+    - name: metadata (ELN)
+      section: ../upload/archive/mainfile/nxs_files/Lung_Alveolar_basement_membrane.archive.yaml#/data
+    outputs:
+    - name: Os80_IIb_18_bearbeitet_eine_Ebene.nxs
+      section: ../upload/archive/mainfile/nxs_files/Os80_IIb_18_bearbeitet_eine_Ebene.nxs#/data
+  - m_def: nomad.datamodel.metainfo.workflow.Task
+    name: 'NXem: Os80_IIb_26_Basallamina.tif'
+    inputs:
+    - name: Os80_IIb_26_Basallamina.tif
+      section: ../upload/archive/mainfile/nxs_files/Lung_Alveolar_basement_membrane.archive.yaml#/data/data_files/3
+    - name: metadata (ELN)
+      section: ../upload/archive/mainfile/nxs_files/Lung_Alveolar_basement_membrane.archive.yaml#/data
+    outputs:
+    - name: Os80_IIb_26_Basallamina.nxs
+      section: ../upload/archive/mainfile/nxs_files/Os80_IIb_26_Basallamina.nxs#/data
+  - m_def: nomad.datamodel.metainfo.workflow.Task
+    name: 'NXem: Os80_IIb_28_Basallmina.tif'
+    inputs:
+    - name: Os80_IIb_28_Basallmina.tif
+      section: ../upload/archive/mainfile/nxs_files/Lung_Alveolar_basement_membrane.archive.yaml#/data/data_files/4
+    - name: metadata (ELN)
+      section: ../upload/archive/mainfile/nxs_files/Lung_Alveolar_basement_membrane.archive.yaml#/data
+    outputs:
+    - name: Os80_IIb_28_Basallmina.nxs
+      section: ../upload/archive/mainfile/nxs_files/Os80_IIb_28_Basallmina.nxs#/data
+  - m_def: nomad.datamodel.metainfo.workflow.Task
+    name: 'NXem: Os80_IIb_38_Basallamina.tif'
+    inputs:
+    - name: Os80_IIb_38_Basallamina.tif
+      section: ../upload/archive/mainfile/nxs_files/Lung_Alveolar_basement_membrane.archive.yaml#/data/data_files/5
+    - name: metadata (ELN)
+      section: ../upload/archive/mainfile/nxs_files/Lung_Alveolar_basement_membrane.archive.yaml#/data
+    outputs:
+    - name: Os80_IIb_38_Basallamina.nxs
+      section: ../upload/archive/mainfile/nxs_files/Os80_IIb_38_Basallamina.nxs#/data
+  - m_def: nomad.datamodel.metainfo.workflow.Task
+    name: 'NXem: Os80_IIb_39_Basallamina.tif'
+    inputs:
+    - name: Os80_IIb_39_Basallamina.tif
+      section: ../upload/archive/mainfile/nxs_files/Lung_Alveolar_basement_membrane.archive.yaml#/data/data_files/6
+    - name: metadata (ELN)
+      section: ../upload/archive/mainfile/nxs_files/Lung_Alveolar_basement_membrane.archive.yaml#/data
+    outputs:
+    - name: Os80_IIb_39_Basallamina.nxs
+      section: ../upload/archive/mainfile/nxs_files/Os80_IIb_39_Basallamina.nxs#/data
+  - m_def: nomad.datamodel.metainfo.workflow.Task
+    name: 'NXem: Os80_IIb_44_Basallamina.tif'
+    inputs:
+    - name: Os80_IIb_44_Basallamina.tif
+      section: ../upload/archive/mainfile/nxs_files/Lung_Alveolar_basement_membrane.archive.yaml#/data/data_files/7
+    - name: metadata (ELN)
+      section: ../upload/archive/mainfile/nxs_files/Lung_Alveolar_basement_membrane.archive.yaml#/data
+    outputs:
+    - name: Os80_IIb_44_Basallamina.nxs
+      section: ../upload/archive/mainfile/nxs_files/Os80_IIb_44_Basallamina.nxs#/data
+  - m_def: nomad.datamodel.metainfo.workflow.Task
+    name: 'NXem: Os80_IIb_44_Mask.tif'
+    inputs:
+    - name: Os80_IIb_44_Mask.tif
+      section: ../upload/archive/mainfile/nxs_files/Lung_Alveolar_basement_membrane.archive.yaml#/data/data_files/8
+    - name: metadata (ELN)
+      section: ../upload/archive/mainfile/nxs_files/Lung_Alveolar_basement_membrane.archive.yaml#/data
+    outputs:
+    - name: Os80_IIb_44_Mask.nxs
+      section: ../upload/archive/mainfile/nxs_files/Os80_IIb_44_Mask.nxs#/data
+  - m_def: nomad.datamodel.metainfo.workflow.Task
+    name: 'NXem: Os80_IIb_46_Basallamina.tif'
+    inputs:
+    - name: Os80_IIb_46_Basallamina.tif
+      section: ../upload/archive/mainfile/nxs_files/Lung_Alveolar_basement_membrane.archive.yaml#/data/data_files/9
+    - name: metadata (ELN)
+      section: ../upload/archive/mainfile/nxs_files/Lung_Alveolar_basement_membrane.archive.yaml#/data
+    outputs:
+    - name: Os80_IIb_46_Basallamina.nxs
+      section: ../upload/archive/mainfile/nxs_files/Os80_IIb_46_Basallamina.nxs#/data

@@ -1,0 +1,156 @@
+data:
+  m_def: emingest_nomad.schema_packages.tem.ELNTEMExperiment
+  name: Lung – Alveolar basement membrane
+  datetime: '2026-11-06T12:07:32+01:00'
+  description: <p>The central question:</p><p>Can artificial intelligence learn not only to recognize basement membranes,
+    but also to automatically quantify their structural changes and reveal new morphological patterns across different organs?</p><p>TEM-Metaddaten:</p><p>|</p><p>Parameter</p><p>|</p><p>TEM</p><p>|</p><p>SBF-SEM</p><p>|</p><p>Imaging
+    technique</p><p>|</p><p>Conventional TEM</p><p>|</p><p>SBF-SEM</p><p>|</p><p>Image dimensions</p><p>|</p><p>2048 × 2105
+    px</p><p>|</p><p>4638 × 4068 px</p><p>|</p><p>Pixel size (X/Y)</p><p>|</p><p>15.61 nm</p><p>|</p><p>7 nm</p><p>|</p><p>Spatial
+    sampling</p><p>|</p><p>64.06 px/µm</p><p>|</p><p>142.86 px/µm</p><p>|</p><p>Physical dimensions</p><p>|</p><p>31.97 ×
+    32.86 µm</p><p>|</p><p>32.47 × 28.48 µm</p><p>|</p><p>Section thickness</p><p>|</p><p>Approx. 70 nm</p><p>|</p><p>Approx.
+    70 nm</p><p>|</p><p>Image type</p><p>|</p><p>8-bit grayscale</p><p>|</p><p>8-bit grayscale</p><p>|</p><p>File size</p><p>|</p><p>4.1
+    MB</p><p>|</p><p>18 MB</p>
+  method: TEM / STEM imaging
+  samples:
+  - name: Os80_IIb
+  instruments:
+  - name: Zeiss TEM 80 kV
+  experiment_alias: Lung – Alveolar basement membrane
+  end_time: '2026-11-06T12:07:32+01:00'
+  project_name: AI-Powered Basement Membrane Segmentation and Quantification
+  sample_info:
+    name: Os80_IIb
+    chemical_formula: HONCPS
+    physical_form: other
+    atom_types: H, O, N, C, P, S
+    is_simulation: false
+    preparation_date: '2026-11-01T00:00:00+01:00'
+    thickness: 50.0
+    thickness_unit: nm
+    history: <p>The lungs contain millions of tiny air sacs called alveoli, which enable the exchange of oxygen and carbon
+      dioxide between air and blood. The basement membrane is located beneath the alveolar epithelial cells and the endothelial
+      cells lining the adjacent capillaries. At the thinnest parts of the blood-air barrier, these two basement membranes
+      can merge into a single shared layer.</p>
+  instrument_info:
+    name: Zeiss TEM 80 kV
+    location: Charité
+    type: tem
+    vendor: Zeiss
+    model: ZEISS906
+    emitter_type: thermionic (LaB6)
+    detectors: Troendle Restlicht Verstaerkersysteme TRS USB (2048x2048, v.605.0/474.0) (CCD)
+    acceleration_voltage: 80000.0
+  users:
+  - affiliation: Humboldt-Universität zu Berlin
+    first_name: Christoph
+    last_name: Koch
+    user: 0cf9fd8d-a749-4ede-9e71-de0a95f22b31
+  - affiliation: Charité
+    orcid: https://orcid.org/0000-0002-9937-4568
+    role: operator
+    first_name: Sara
+    last_name: Timm
+    user: 7b58b808-bf70-48b6-83d1-a9b2534885ff
+  - affiliation: Charité
+    orcid: https://orcid.org/0000-0002-0936-6979
+    role: analysis
+    first_name: Matthias
+    last_name: Ochs
+  data_files:
+  - name: Os80_IIb_17_Basallamina.tif
+    file: TIF_files/Os80_IIb_17_Basallamina.tif
+    kind: image
+    format: TIFF
+    shape:
+    - 2048
+    - 2048
+    size_mb: 4.124
+    note: 'OME: 12930x, 80 kV, 3.377 nm/px, data bar removed; colour image: written as grey image + mask of the coloured annotation
+      (45318 px)'
+  - name: Os80_IIb_18_bearbeitet_Ebenen.tif
+    file: TIF_files/Os80_IIb_18_bearbeitet_Ebenen.tif
+    kind: image
+    format: TIFF
+    shape:
+    - 1824
+    - 3605
+    size_mb: 25.477
+    note: 'colour image: written as grey image + mask of the coloured annotation (203112 px)'
+  - name: Os80_IIb_18_bearbeitet_eine_Ebene.tif
+    file: TIF_files/Os80_IIb_18_bearbeitet_eine_Ebene.tif
+    kind: image
+    format: TIFF
+    shape:
+    - 1824
+    - 3605
+    size_mb: 6.09
+    note: 'colour image: written as grey image + mask of the coloured annotation (203112 px)'
+  - name: Os80_IIb_26_Basallamina.tif
+    file: TIF_files/Os80_IIb_26_Basallamina.tif
+    kind: image
+    format: TIFF
+    shape:
+    - 2048
+    - 2048
+    size_mb: 4.328
+    note: 'OME: 12930x, 80 kV, 3.377 nm/px, data bar removed; colour image: written as grey image + mask of the coloured annotation
+      (136871 px)'
+  - name: Os80_IIb_28_Basallmina.tif
+    file: TIF_files/Os80_IIb_28_Basallmina.tif
+    kind: image
+    format: TIFF
+    shape:
+    - 2048
+    - 2048
+    size_mb: 4.55
+    note: 'OME: 7750x, 80 kV, 5.51 nm/px, data bar removed; colour image: written as grey image + mask of the coloured annotation
+      (168338 px)'
+  - name: Os80_IIb_38_Basallamina.tif
+    file: TIF_files/Os80_IIb_38_Basallamina.tif
+    kind: image
+    format: TIFF
+    shape:
+    - 2048
+    - 2048
+    size_mb: 3.847
+    note: 'OME: 7750x, 80 kV, 5.51 nm/px, data bar removed; colour image: written as grey image + mask of the coloured annotation
+      (36682 px)'
+  - name: Os80_IIb_39_Basallamina.tif
+    file: TIF_files/Os80_IIb_39_Basallamina.tif
+    kind: image
+    format: TIFF
+    shape:
+    - 2048
+    - 2048
+    size_mb: 3.804
+    note: 'OME: 7750x, 80 kV, 5.51 nm/px, data bar removed; colour image: written as grey image + mask of the coloured annotation
+      (55943 px)'
+  - name: Os80_IIb_44_Basallamina.tif
+    file: TIF_files/Os80_IIb_44_Basallamina.tif
+    kind: image
+    format: TIFF
+    shape:
+    - 2048
+    - 2048
+    size_mb: 4.25
+    note: 'OME: 12930x, 80 kV, 3.377 nm/px, data bar removed; colour image: written as grey image + mask of the coloured annotation
+      (174224 px)'
+  - name: Os80_IIb_44_Mask.tif
+    file: TIF_files/Os80_IIb_44_Mask.tif
+    kind: image
+    format: TIFF
+    shape:
+    - 2099
+    - 2048
+    size_mb: 4.299
+  - name: Os80_IIb_46_Basallamina.tif
+    file: TIF_files/Os80_IIb_46_Basallamina.tif
+    kind: image
+    format: TIFF
+    shape:
+    - 2048
+    - 2048
+    size_mb: 4.014
+    note: 'OME: 12930x, 80 kV, 3.377 nm/px, data bar removed; colour image: written as grey image + mask of the coloured annotation
+      (103547 px)'
+  eln_data_file: nxs_files/Lung_Alveolar_basement_membrane.eln_data.yaml
