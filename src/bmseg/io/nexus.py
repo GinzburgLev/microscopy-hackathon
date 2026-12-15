@@ -3,6 +3,7 @@ from pathlib import Path
 from PIL import Image
 import h5py
 import numpy as np
+from bmseg.io.utils import numpy_to_png
 
 NANOMETRES_PER_UNIT = {"nm": 1.0, "um": 1000.0, "µm": 1000.0, "μm": 1000.0}
 
@@ -73,7 +74,7 @@ class NexusImage:
         )
 
     def save_png(self, path: str | Path) -> None:
-        Image.fromarray(self.image).save(path, format="PNG")
+        numpy_to_png(self.image, path)
 
 
 class NexusImageDataset:
@@ -89,9 +90,3 @@ class NexusImageDataset:
 
         paths2 = sorted(path for path in self.data_dir.glob("Os80_IIb_??_*mina.nxs") if path.is_file())
         self.annotations = {int(path.stem.split("_")[2]): NexusImage(path, event=2) for path in paths2}
-
-
-if __name__ == "__main__":
-    dataset = NexusImageDataset()
-    dataset.images[5].save_png("5.png")
-    dataset.annotations[5].save_png("5a.png")

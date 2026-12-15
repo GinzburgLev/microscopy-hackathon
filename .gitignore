@@ -1,4 +1,3 @@
-data/
 results/
 *.nxs
 *.npy
@@ -7,3 +6,5 @@ __pycache__/
 *.egg-info/
 .ipynb_checkpoints/
 uv.lock
+.sw?
+data/TEM_source_images
