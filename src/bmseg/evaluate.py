@@ -118,7 +118,11 @@ def cross_validate(data, params: Params = Params(), folds=FOLDS, tune: bool = Tr
             if verbose:
                 print(f"fold {k + 1}: validation image {val:02d}, F1 {vf1:.2f} with "
                       f"hi={p.hi} lo={p.lo} min_len_nm={p.min_len_nm:g}", flush=True)
-        model = model_cls(p).fit(*zip(*[data[n] for n in train]))
+        if tune and not getattr(model_cls, "refit_after_tuning", True):
+            m.p = replace(m.p, hi=p.hi, lo=p.lo, min_len_nm=p.min_len_nm)
+            model = m                             # slow models (U-Net): test the tuned model as is
+        else:
+            model = model_cls(p).fit(*zip(*[data[n] for n in train]))
         for n in test:
             img, px, gt = data[n]
             mask, _ = model.predict(img, px)

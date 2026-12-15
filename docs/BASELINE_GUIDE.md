@@ -1,16 +1,19 @@
-# Classical baseline for basal-lamina segmentation: how it works and how to run it
+# Basal-lamina segmentation: how the code works and how to run it
 
 Challenge 1.12 (Charité / HU Berlin), ML for Microscopy Hackathon 3.
 
-The code lives in the `bmseg` package (`src/bmseg/`). These files work together:
+The code lives in the `bmseg` package (`src/bmseg/`). There are two segmentation models with the same
+interface (`fit(images, px_nm, masks)` and `predict(img, px_nm) -> (mask, prob)`), and they share the
+loader, the post-processing and the evaluation:
 
 | File | What it does, in one line |
 | --- | --- |
 | `src/bmseg/io/nexus.py` | The team's loader (was `nexus_image_dataset.py`): reads NeXus files into image, mask, pixel size in nm and metadata |
-| `src/bmseg/segment/classical.py` | The baseline model: turns one image (numpy array + pixel size) into a basal-lamina probability map and mask |
+| `src/bmseg/segment/classical.py` | Classical model: random-forest pixel classifier on multi-scale and context features (CV F1 0.27) |
+| `src/bmseg/segment/unet.py` | U-Net with a pretrained ResNet18 encoder, same inputs and outputs (CV F1 0.72, the main model) |
 | `src/bmseg/postprocess.py` | Turns a probability map into a clean mask: hysteresis threshold, then keep long, band-shaped pieces |
-| `src/bmseg/evaluate.py` | Metrics (centre-line F1, Dice) and the 3-fold cross-validation |
-| `scripts/run_cv.py` | Command-line entry point: runs the CV and writes `results/cv_classical.csv` |
+| `src/bmseg/evaluate.py` | Metrics (centre-line F1, Dice) and the 3-fold cross-validation, for either model |
+| `scripts/run_cv.py` | Command-line entry point: `--model classical` or `--model unet`, writes `results/cv_<model>.csv` |
 | `scripts/download_data.sh` | Downloads the 18 annotated-pair files from NOMAD |
 | `tests/test_evaluate.py` | Quick checks of the metrics and the folds (`pytest`, 2 s) |
 
@@ -19,47 +22,45 @@ The order in which they depend on each other:
 ```
 scripts/run_cv.py -> bmseg.evaluate -> bmseg.io.nexus            (load arrays)
                                     -> bmseg.segment.classical   (features, random forest)
+                                       or bmseg.segment.unet     (U-Net; reuses the classical
+                                                                  preprocessing and context maps)
                                     -> bmseg.postprocess         (threshold, shape filter)
 ```
 
-`bmseg.segment.classical` never reads files. It only takes numpy arrays, so the segmentation model can later be
-swapped for a U-Net without touching the loader or the evaluation.
+The models never read files. They only take numpy arrays, so a model can be swapped without touching
+the loader or the evaluation.
 
 ---
 
 ## 1. How to run it (order and commands)
 
-### Step 1: get the code and make a branch
+### Step 1: get the latest code and make a branch
 
 ```bash
-git clone https://github.com/GinzburgLev/microscopy-hackathon.git   # once
-cd microscopy-hackathon
 git switch main && git pull
-git switch -c feature/classical-baseline
+git switch -c feature/unet
 ```
 
-First move the loader with git, so its history is kept, then copy in the rest of `bmseg_repo/`
-(its `src/bmseg/io/nexus.py` is identical to the team's loader as of 15 Dec, so overwriting is safe):
+Unzip `unet_update.zip` at the repo root. It overwrites `classical.py`, `evaluate.py`, `run_cv.py`,
+`pyproject.toml` and this guide, and adds `src/bmseg/segment/unet.py`.
 
-```bash
-mkdir -p src/bmseg/io
-git mv nexus_image_dataset.py src/bmseg/io/nexus.py
-cp -r /path/to/bmseg_repo/. .          # adds pyproject.toml, .gitignore, src/, scripts/, tests/, docs/
-```
-
-Agree on this move with the loader's owner first, and merge it as one small PR before anyone builds
-on the new paths.
+(First-time setup of the package layout, if your clone does not have `src/bmseg/` yet: move the loader
+with `git mv nexus_image_dataset.py src/bmseg/io/nexus.py`, then copy in the rest of `bmseg_repo/`.)
 
 ### Step 2: install the dependencies
 
+The team uses [uv](https://docs.astral.sh/uv/). Install it once (`curl -LsSf https://astral.sh/uv/install.sh | sh`
+on macOS/Linux, or `pip install uv`), then:
+
 ```bash
-python -m venv .venv && source .venv/bin/activate      # optional but recommended
-pip install -e ".[dev]"
+uv sync --extra dev --extra unet   # creates .venv, installs everything including PyTorch (CPU is fine)
+git add uv.lock                    # commit the lock file: everyone gets the exact same versions
 ```
 
-This installs the dependencies from `pyproject.toml` and the `bmseg` package in editable mode, so
-`import bmseg` works from scripts, notebooks and tests, and code changes apply without reinstalling.
-Python 3.10 or newer is needed, because the loader uses the `float | None` type syntax.
+`--extra unet` adds torch, torchvision and segmentation-models-pytorch (about 1 GB of downloads the first
+time). Leave it out if you only run the classical model. The package is installed in editable mode, so
+`import bmseg` works from scripts, notebooks and tests. Prefix every command with `uv run`, or activate the
+environment once with `source .venv/bin/activate`. Add dependencies with `uv add <package>`, not `pip install`.
 
 ### Step 3: put the data in place
 
@@ -73,77 +74,91 @@ data/TEM_nxs_files/
     (28 is spelled Os80_IIb_28_Basallmina.nxs; the loader's pattern *mina.nxs catches both spellings)
 ```
 
-Either unzip `tem_annotated_pairs.zip` into that folder (it holds exactly these 18 files), or download
-them:
-
-```bash
-bash scripts/download_data.sh            # skips files that are already there
-```
-
-`.gitignore` already keeps `data/` and `results/` out of git.
+Either unzip `tem_annotated_pairs.zip` into that folder, or run `bash scripts/download_data.sh` (it skips
+files that are already there). The other 37 raw images can sit in the same folder; the CV ignores them.
+`.gitignore` keeps `data/` and `results/` out of git.
 
 ### Step 4 (optional): check the loader and run the tests
 
 ```bash
-python -m pytest -q tests                 # 3 tests, about 2 s
-python src/bmseg/io/nexus.py              # loader smoke test
+uv run pytest -q tests                    # 3 tests, about 2 s
+uv run python src/bmseg/io/nexus.py       # loader smoke test: writes 5.png and 5a.png
 ```
 
-This loads every file in `data/TEM_nxs_files` and writes `5.png` (the 6th raw image in sorted order;
-the index is a list position, not the image number) and `5a.png` (the mask of image 05).
-If both PNGs appear, the data and the loader are fine.
+`5.png` is the 6th raw image in sorted order (a list position, not the image number) and `5a.png` is the
+mask of image 05. If both appear, the data and the loader are fine.
 
-### Step 5: run the cross-validation
+### Step 5: run the cross-validation for both models
 
 ```bash
-python scripts/run_cv.py data/TEM_nxs_files
+uv run python scripts/run_cv.py data/TEM_nxs_files --model classical   # about 10 min on 4 cores
+uv run python scripts/run_cv.py data/TEM_nxs_files --model unet        # about 45 min on 4 cores
 ```
 
-It takes about 9 minutes on a 4-core laptop: 3 folds, two model fits each, about 3 minutes per fold.
-You see one block per fold:
+Both use the same folds, the same threshold tuning on a validation image and the same metric, so the
+two CSVs are directly comparable. The U-Net prints its loss every 100 training steps (it should fall from
+about 1.1 to about 0.5), then one block per fold:
 
 ```
-fold 1: validation image 46, F1 0.37 with hi=0.5 lo=0.4 min_len_nm=1000
-  test 05 (15.61 nm/px): F1 0.14  P 0.13  R 0.14  Dice 0.14
+fold 1: validation image 46, F1 0.82 with hi=0.5 lo=0.3 min_len_nm=1000
+  test 05 (15.61 nm/px): F1 0.49  P 0.48  R 0.49  Dice 0.48
   ...
-CV over 9 images: centre-line F1 0.26 (range 0.12-0.45), precision 0.18, recall 0.49, Dice 0.21
-wrote results/cv_classical.csv
+CV over 9 images: centre-line F1 0.72 (range 0.49-0.93), precision 0.75, recall 0.73, Dice 0.55
+wrote results/cv_unet.csv
 ```
+
+The first U-Net run downloads the ResNet18 ImageNet weights (45 MB) from download.pytorch.org. If that
+fails it warns and trains from scratch, which scores much lower, so check for the warning.
+
+Tips for the long run: plug in the laptop, start it before a meeting or lunch, and do not run both models
+at the same time. For a quick check that the U-Net code works, train a short model in Python first
+(`UNetModel(UNetParams(steps=20))`, see section 4b), which takes under a minute.
 
 ### Step 6: read the results
 
-`results/cv_classical.csv` has one row per test image: the fold, the image number, the pixel size, the
-four scores, and the thresholds chosen for that fold. Put the summary line in the PR description.
+`results/cv_classical.csv` and `results/cv_unet.csv` have one row per test image: the fold, the image
+number, the pixel size, the four scores, and the thresholds chosen for that fold. Section 6 compares them.
+Put both summary lines in the PR description.
 
-### Step 7: commit and open a pull request
+### Step 7: train the final U-Net and segment all 46 images
 
-```bash
-git add pyproject.toml .gitignore src scripts tests docs notebooks
-git commit -m "Restructure into bmseg package; add RF baseline with grouped 3-fold CV"
-git push -u origin feature/classical-baseline
-```
-
-Open the PR from the link git prints, and ask a teammate to review it.
-
-### Using the model outside the CV (example)
-
-After the CV has given an honest score, train on all 9 annotated images and segment any other image:
+The CV only measures quality. For the measurements (thickness, gaps), train once on all 9 annotated
+images and predict every raw image (about 15 min of training, a few seconds per image):
 
 ```python
+from pathlib import Path
+import numpy as np
 from bmseg.evaluate import load_annotated
 from bmseg.io.nexus import NexusImage
-from bmseg.segment.classical import BMBaseline, Params
+from bmseg.segment.unet import UNetModel, UNetParams
 
 data = load_annotated("data/TEM_nxs_files")            # {number: (image, px_nm, mask)}
 images, px, masks = zip(*data.values())
-model = BMBaseline(Params(hi=0.5, lo=0.4)).fit(images, px, masks)
+model = UNetModel(UNetParams()).fit(images, px, masks)  # defaults hi=0.5, lo=0.3, min_len_nm=1000,
+model.save("results/unet_all9.pt")                      # the values all three folds chose
 
-im = NexusImage("data/TEM_nxs_files/Os80_IIb_01.nxs")   # any raw image, annotated or not
-mask, prob = model.predict(im.image, im.pixel_width_nm)
+out = Path("results/masks"); out.mkdir(parents=True, exist_ok=True)
+for f in sorted(Path("data/TEM_nxs_files").glob("Os80_IIb_??.nxs")):
+    im = NexusImage(str(f))
+    mask, prob = model.predict(im.image, im.pixel_width_nm)
+    np.save(out / f"{f.stem}_mask.npy", mask)
+    np.save(out / f"{f.stem}_prob.npy", prob.astype(np.float16))
 ```
 
-`hi=0.5, lo=0.4` are the thresholds the three folds chose. `min_len_nm` varied between folds
-(1000 nm in one, 3000 nm in two), so the default of 3000 nm is kept.
+Later, reload with `model = UNetModel.load("results/unet_all9.pt")` instead of training again.
+The classical model works the same way with `BMBaseline(Params(hi=0.5, lo=0.4))` from
+`bmseg.segment.classical` (no `save`/`load`; it trains in about 3 minutes).
+
+### Step 8: commit and open a pull request
+
+```bash
+git add pyproject.toml uv.lock src scripts docs
+git commit -m "Add U-Net segmenter; CV comparison with classical model"
+git push -u origin feature/unet
+```
+
+Open the PR from the link git prints, paste both CV summary lines into the description, and ask a
+teammate to review it. Do not commit `results/` or the `.pt` model file (they are gitignored).
 
 ---
 
@@ -251,6 +266,8 @@ Loads `data/TEM_nxs_files` and saves `5.png` and `5a.png` as a smoke test.
 | `context` | True | Switch the anatomical-context features on or off |
 | `context_sigma_nm` | 250 | Smoothing used to find air space and dark bodies |
 | `context_clip_nm` | 3000 | Distances are capped at 3 µm: beyond that they carry no information |
+| `neg_ring_fraction`, `neg_ring_nm` | 0.4, (100, 500) | 40 % of the "not membrane" training pixels are drawn from a 100 to 500 nm ring around the membrane, where the look-alikes are. Raised CV precision from 0.18 to 0.21 |
+| `neg_tissue_only` | False | `True` would drop air from the negatives. Tested: F1 fell to 0.16, because the model then marks air |
 
 ### `_prepare(img, px_nm, p)`
 
@@ -327,6 +344,77 @@ measures how wide the annotation brush was.
 
 ---
 
+## 4b. `src/bmseg/segment/unet.py` (the U-Net), in detail
+
+**In general:** a U-Net with an ImageNet-pretrained ResNet18 encoder. It reuses the classical model's
+preprocessing (8 nm grid, CLAHE, context maps) and post-processing, and has the same `fit` / `predict`
+interface, so `scripts/run_cv.py --model unet` scores it with the same folds and metric.
+
+Install the extra dependencies once: `uv sync --extra dev --extra unet` (PyTorch CPU, torchvision,
+segmentation-models-pytorch). The first run downloads the ResNet18 weights (45 MB) from
+download.pytorch.org.
+
+### `UNetParams`
+
+It inherits every field of the classical `Params` (working pixel size, CLAHE, context settings,
+post-processing thresholds) and adds:
+
+| Field | Default | Meaning and reason |
+| --- | --- | --- |
+| `encoder`, `pretrained` | resnet18, True | A small pretrained encoder. With 6 training images, pretrained filters matter more than depth, and resnet18 trains at about 1 s per batch on a laptop CPU |
+| `patch`, `batch` | 256, 8 | 256 px at 8 nm is about 2 µm of tissue: enough context to tell the membrane from a cell membrane |
+| `steps`, `lr` | 800, 1e-3 | About 15 min per training on 4 CPU cores. One-cycle learning-rate schedule |
+| `pos_patch_fraction` | 0.6 | 60 % of patches are centred near the membrane, 40 % anywhere in tissue |
+| `zoom` | (0.8, 1.25) | Random zoom per patch: robustness to the three magnifications |
+| `tile_stride` | 192 | Prediction tiles of 256 px overlap by 64 px and are blended with a smooth window, so there are no seams |
+| `hi`, `lo`, `min_len_nm` | 0.5, 0.3, 1000 | Post-processing start values; the CV re-tunes them on the validation image |
+
+### `_build_net(p)`
+
+Builds `smp.Unet(encoder, in_channels=3, classes=1)` and loads the torchvision ImageNet weights into its
+encoder. If the download fails (offline), it prints a warning and trains from scratch instead of
+crashing.
+
+### `class UNetModel`
+
+- `refit_after_tuning = False`: tells `cross_validate` not to train a second time after tuning. A
+  U-Net training takes about 15 minutes, so the CV tests the model trained on 5 images and tuned on the
+  6th, which keeps the whole CV at about 45 minutes.
+- `__init__(p)`: if the CV passes classical `Params`, it converts them to `UNetParams`. It also sets
+  PyTorch to use all CPU cores and fixes the random seed.
+- `_inputs(img, px_nm)`: `_prepare` (8 nm + CLAHE), then `air_mask` and `context_features`, then
+  stacks **image, distance to air, distance to dark bodies** as 3 normalised channels. Three channels
+  also match the pretrained encoder's RGB input.
+- `fit(images, px_nm, masks)`: prepares every image once, pads it (reflect) so that patches near the
+  border work, then runs `steps` optimiser steps. Each step draws a batch with `_batch`, computes
+  **BCE + soft Dice** loss (Dice keeps the 1 to 4 % membrane class from being ignored) and updates with
+  AdamW. It prints the loss every 100 steps.
+- `_batch(data, rng)`: for each of the 8 patches it picks a random training image, a random zoom, and a
+  centre (60 % near the membrane, 40 % in tissue), crops and resizes it to 256 px, then applies a random
+  90° rotation, a flip, and brightness, contrast and gamma jitter on the image channel only.
+- `_predict_map(chans)`: tiles the whole image with overlapping 256 px windows (16 at a time), runs the
+  network, and blends the tiles with a Hann window.
+- `predict_proba` / `predict`: same as the classical model: smooth, then `postprocess`, then return the
+  mask and probability on the **original image grid**.
+- `save(path)` / `UNetModel.load(path)`: store and reload a trained model with its parameters.
+
+### Training a final model and segmenting all 46 images (example)
+
+```python
+from bmseg.evaluate import load_annotated
+from bmseg.io.nexus import NexusImageDataset
+from bmseg.segment.unet import UNetModel, UNetParams
+
+data = load_annotated("data/TEM_nxs_files")
+model = UNetModel(UNetParams(hi=0.5, lo=0.3, min_len_nm=1000)).fit(*zip(*data.values()))
+model.save("results/unet_all9.pt")
+
+for im in NexusImageDataset("data/TEM_nxs_files").images:      # all 46 raw images
+    mask, prob = model.predict(im.image, im.pixel_width_nm)
+```
+
+---
+
 ## 5. `src/bmseg/evaluate.py` and `scripts/run_cv.py` (the evaluation), in detail
 
 **In general:** it answers "how well does the baseline work on images it has never seen?" It splits the
@@ -367,7 +455,11 @@ Computes the probability map of the validation image once, then tries every comb
 (skipping ones where `lo >= hi`). It keeps the combination with the best centre-line F1 and returns it.
 Cheap, because the forest runs only once.
 
-### `cross_validate(data, params, folds, tune=True, verbose=True)`
+### `cross_validate(data, params, folds, tune=True, verbose=True, model_cls=BMBaseline)`
+
+`model_cls` is any class with `fit`, `predict_proba` and `predict`: `BMBaseline`, `AutoContextBaseline`
+or `UNetModel`. If the class sets `refit_after_tuning = False` (the U-Net), step 3 below is skipped and
+the tuned model from step 2 is tested directly.
 
 For each fold `k`:
 
@@ -388,26 +480,40 @@ images.
 ### `scripts/run_cv.py`
 
 Takes the data folder from the command line (default `data/TEM_nxs_files`), runs `cross_validate`,
-prints the summary, and writes `results/cv_<model>.csv`. `--model` currently accepts only `classical`.
-The U-Net plugs in here once it exposes the same `fit` / `predict` interface, and `--out` sets another
-CSV path.
+prints the summary, and writes `results/cv_<model>.csv`. `--model` takes `classical` (default),
+`autocontext` (experiment, worse) or `unet` (about 45 min on 4 cores). `--out` sets another CSV path.
 
 ---
 
 ## 6. Current result and what it means
 
-| Fold | Validation image | Test images: F1 |
-| --- | --- | --- |
-| 1 | 46 | 05: 0.14, 11: 0.23, 17: 0.18 |
-| 2 | 46 | 28: 0.35, 26: 0.45, 44: 0.39 |
-| 3 | 44 | 38: 0.20, 39: 0.12, 46: 0.26 |
+Both models, same 3-fold CV, same metric (centre-line F1 at 60 nm tolerance). Thresholds are tuned on the
+validation image inside each fold, never on the test images. Full rows: `results/cv_classical.csv` and
+`results/cv_unet.csv`.
 
-Over all 9 images: centre-line F1 **0.26** (range 0.12 to 0.45), precision 0.18, recall 0.49.
+| Test image (nm/px) | Fold | Classical v3 F1 | U-Net F1 | U-Net P | U-Net R |
+| --- | --- | --- | --- | --- | --- |
+| 05 (15.61) | 1 | 0.14 | 0.49 | 0.48 | 0.49 |
+| 11 (5.51) | 1 | 0.23 | 0.70 | 0.81 | 0.62 |
+| 17 (3.38) | 1 | 0.18 | 0.71 | 0.62 | 0.83 |
+| 28 (5.51) | 2 | 0.35 | 0.52 | 0.79 | 0.38 |
+| 26 (3.38) | 2 | 0.45 | 0.93 | 1.00 | 0.87 |
+| 44 (3.38) | 2 | 0.39 | 0.92 | 0.96 | 0.89 |
+| 38 (5.51) | 3 | 0.20 | 0.70 | 0.59 | 0.87 |
+| 39 (5.51) | 3 | 0.12 | 0.78 | 0.78 | 0.78 |
+| 46 (3.38) | 3 | 0.26 | 0.77 | 0.70 | 0.85 |
+| **Mean** | | **0.27** (P 0.21, R 0.48) | **0.72** | **0.75** | **0.73** |
 
-- The baseline finds about half the membrane but also marks other grey, band-like tissue. A pixel
-  classifier cannot see the long-range shape that tells the membrane apart, which is the case for the
-  U-Net. This score is the bar the U-Net has to beat.
-- Part of the low precision may be real membrane that was not annotated. Ask the Charité contact whether
-  each mask marks every basal lamina in its image.
-- Image 05 (15.6 nm/px) is the only one at its magnification, so it is the hardest test case: no training
-  image looks like it.
+(The classical per-image column is the v2 run; v3 changes the mean from 0.26 to 0.27.)
+
+- The U-Net wins on every image, and the gain is mostly precision (0.21 to 0.75). It sees the long-range
+  shape that separates the membrane from other grey, band-like tissue, which a pixel classifier cannot.
+- Pixel Dice is 0.55. That is lower than F1 because the masks were drawn with a 10 to 27 px brush, so the
+  exact band width in the mask is partly brush, not biology. Measure thickness from the image profile
+  across the predicted centre line, not from the mask width.
+- Weakest cases: image 05 (only image at 15.6 nm/px, nothing similar in training) and image 28 (recall
+  0.38; check visually whether the misses are faint membrane or annotation gaps).
+- Training takes about 14 minutes per fold on 4 CPU cores (800 steps, batch 8, 256 px patches);
+  the whole CV takes about 45 minutes.
+- Part of the remaining false positives may be real membrane that was not annotated. Ask the Charité
+  contact whether each mask marks every basal lamina in its image.

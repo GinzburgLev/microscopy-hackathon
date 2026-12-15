@@ -12,6 +12,7 @@ dependencies = ["Pillow", "h5py", "numpy", "scipy", "scikit-image>=0.22", "sciki
 
 [project.optional-dependencies]
 dev = ["pytest"]
+unet = ["torch>=2.2", "torchvision", "segmentation-models-pytorch>=0.3"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
