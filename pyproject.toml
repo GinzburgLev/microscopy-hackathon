@@ -1,7 +1,17 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "microscopy-hackathon"
 version = "0.1.0"
-description = "Add your description here"
+description = "Basement-membrane segmentation and quantification in electron micrographs (MLM challenge 1.12)"
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = ["Pillow", "h5py"]
+dependencies = ["Pillow", "h5py", "numpy", "scipy", "scikit-image>=0.22", "scikit-learn"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
