@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import os
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 import torch
@@ -179,6 +179,8 @@ class UNetModel:
     @classmethod
     def load(cls, path):
         ck = torch.load(path, map_location="cpu", weights_only=False)
-        m = cls(UNetParams(**ck["params"]))
+        params = UNetParams(**ck["params"])
+        m = cls(replace(params, pretrained=False))
         m.net.load_state_dict(ck["state_dict"])
+        m.p = params
         return m
