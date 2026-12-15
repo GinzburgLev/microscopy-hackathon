@@ -13,9 +13,11 @@ Run it with: python scripts/run_cv.py data/TEM_nxs_files
 from __future__ import annotations
 
 import itertools
+import pickle
 import time
 from dataclasses import replace
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
 from skimage import transform
@@ -49,7 +51,7 @@ def load_annotated(data_dir: str | Path) -> dict[int, tuple[np.ndarray, float, n
     The raw image (event1 of Os80_IIb_NN.nxs) is used as input, never the annotated copy, whose
     texture inside the mask was altered by the annotation."""
     ds = NexusImageDataset(data_dir)
-    raw = {int(im.path.stem.split("_")[2]): im for im in ds.images}
+    raw = ds.images
     out = {}
     for n, ann in sorted(ds.annotations.items()):
         if n not in raw:
@@ -100,10 +102,29 @@ def _tune(model, val, params):
     return best, best_f1
 
 
+def save_checkpoint(model, checkpoint_dir: str | Path, fold: int) -> Path:
+    """Save the fitted model for one fold and return the checkpoint path."""
+    directory = Path(checkpoint_dir)
+    directory.mkdir(parents=True, exist_ok=True)
+    save = getattr(model, "save", None)
+    suffix = ".pt" if callable(save) else ".pkl"
+    path = directory / f"fold_{fold:02d}{suffix}"
+    with TemporaryDirectory(dir=directory) as tmp:
+        pending = Path(tmp) / path.name
+        if callable(save):
+            save(pending)
+        else:
+            with pending.open("wb") as file:
+                pickle.dump(model, file, protocol=pickle.HIGHEST_PROTOCOL)
+        pending.replace(path)
+    return path
+
+
 def cross_validate(data, params: Params = Params(), folds=FOLDS, tune: bool = True, verbose=True,
-                   model_cls=BMBaseline):
+                   model_cls=BMBaseline, *, checkpoint_dir: str | Path | None = None):
     """Returns a list of per-image result rows. model_cls: any class with model_cls(params),
-    .fit(images, px_nm, masks), .predict_proba(img, px_nm) and .predict(img, px_nm)."""
+    .fit(images, px_nm, masks), .predict_proba(img, px_nm) and .predict(img, px_nm).
+    If checkpoint_dir is set, save the fitted model used to score each fold."""
     rows = []
     for k, test in enumerate(folds):
         train = [n for f in folds if f is not test for n in f if n in data]
@@ -123,6 +144,10 @@ def cross_validate(data, params: Params = Params(), folds=FOLDS, tune: bool = Tr
             model = m                             # slow models (U-Net): test the tuned model as is
         else:
             model = model_cls(p).fit(*zip(*[data[n] for n in train]))
+        if checkpoint_dir is not None:
+            checkpoint = save_checkpoint(model, checkpoint_dir, k + 1)
+            if verbose:
+                print(f"  saved checkpoint {checkpoint}", flush=True)
         for n in test:
             img, px, gt = data[n]
             mask, _ = model.predict(img, px)
