@@ -18,7 +18,7 @@
     "center_tolerance_nm": 50.0,
     "min_gradient": 0.0005,
     "min_contrast": 0.02,
-    "polarity": "bright",
+    "polarity": "any",
     "width_penalty": 0.25
   }
 }

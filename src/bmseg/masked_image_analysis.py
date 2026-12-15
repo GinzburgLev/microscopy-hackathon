@@ -77,6 +77,8 @@ def track_boundaries(offsets, profiles, tracking: TrackingParameters, *, spacing
     even though the optimizer provides a continuous candidate through them.
     width_penalty adds this much cost per 100 nm of total width: 0 preserves
     the previous objective, positive values prefer nearer competing boundaries.
+    polarity='any' independently permits either gradient direction at each
+    boundary, including a feature between a darker and a brighter region.
     """
     offsets = np.asarray(offsets, float)
     profiles = np.asarray(profiles, float)
@@ -115,13 +117,20 @@ def track_boundaries(offsets, profiles, tracking: TrackingParameters, *, spacing
     widths = right_positions[None, :] - left_positions[:, None]
     valid = (widths >= tracking.min_width_nm) & (widths <= tracking.max_width_nm)
     sign = 1 if tracking.polarity == "dark" else -1
+    independent_polarity = tracking.polarity == "any"
     # Robust global scale, not a per-profile normalization: flat profiles must
     # not amplify their noise into apparently strong edges.
     scale = max(tracking.min_gradient, float(np.median(abs(gradient))) * 1.4826)
     # Log-like compression limits distractors without flattening strong peaks
     # into plateaus (which would bias the selected boundary locations).
-    left_score = np.arcsinh(-sign * gradient[:, left_indices] / scale)
-    right_score = np.arcsinh(sign * gradient[:, right_indices] / scale)
+    if independent_polarity:
+        left_gradient = np.abs(gradient[:, left_indices])
+        right_gradient = np.abs(gradient[:, right_indices])
+    else:
+        left_gradient = -sign * gradient[:, left_indices]
+        right_gradient = sign * gradient[:, right_indices]
+    left_score = np.arcsinh(left_gradient / scale)
+    right_score = np.arcsinh(right_gradient / scale)
     centering = (
         (left_positions[:, None] + right_positions[None, :])
         / (2 * tracking.center_tolerance_nm)
@@ -160,14 +169,17 @@ def track_boundaries(offsets, profiles, tracking: TrackingParameters, *, spacing
     for i, (l, r) in enumerate(reversed(path)):
         lo, hi = left_positions[l], right_positions[r]
         contrasts = []
-        for side, pos in ((-1, lo), (1, hi)):
+        for side, pos, index in ((-1, lo, left_indices[l]), (1, hi, right_indices[r])):
             outward = side * (offsets - pos)
             inside = smooth[i, (outward >= -window) & (outward <= -0.5 * window)]
             outside = smooth[i, (outward >= 0.5 * window) & (outward <= window)]
-            contrasts.append(sign * (np.median(outside) - np.median(inside)))
-        edge_strength = min(
-            -sign * gradient[i, left_indices[l]], sign * gradient[i, right_indices[r]]
-        )
+            # In free-polarity mode the local contrast must agree with the
+            # selected edge's direction, not merely have a large magnitude.
+            outward_sign = (
+                np.sign(side * gradient[i, index]) if independent_polarity else sign
+            )
+            contrasts.append(outward_sign * (np.median(outside) - np.median(inside)))
+        edge_strength = min(left_gradient[i, l], right_gradient[i, r])
         contrast = float(min(contrasts))
         status = (
             "ok"

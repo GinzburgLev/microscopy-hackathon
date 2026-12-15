@@ -17,10 +17,10 @@ No command-line parameters are required. The former CLI switches and duplicated
 numeric defaults have been removed. Edit the JSON to select the dataset, image,
 output directory, ROI, display behavior and tuning values.
 
-The supplied configuration selects image 44, bright polarity, contrast 0.02,
+The supplied configuration selects image 44, independent (`any`) polarity, contrast 0.02,
 width penalty 0.25, and no ROI, saving to `results/thickness/tuned/`.
 The analysis module is [`src/bmseg/masked_image_analysis.py`](./src/bmseg/masked_image_analysis.py)
-and its tests are in [`src/bmseg/tests/`](./src/bmseg/tests/).
+and polarity tests are in [`tests/test_thickness_polarity.py`](./tests/test_thickness_polarity.py).
 The config's `../../data/…` and `../../results/…` paths keep data and results at
 repository level after moving the config into the package.
 Paths are resolved relative to the **configuration file**, not the terminal's
@@ -51,6 +51,33 @@ For programmatic use, `load_config()` reads the default file. Construct
 `measure_thickness`. An alternate config can be loaded by calling
 `main(path_to_config)` from Python; no additional CLI is maintained.
 
+## Independent neighboring-region intensities
+
+`tracking.polarity` supports three modes:
+
+| Value | Boundary expectations |
+| --- | --- |
+| `bright` | Feature brighter than both neighbors: rising intensity on entry, falling on exit. |
+| `dark` | Feature darker than both neighbors: falling on entry, rising on exit. |
+| `any` | Either direction independently at each boundary, including a feature between a darker and a brighter neighbor. |
+
+The supplied config uses `any`. This scores **gradient magnitude** at both
+boundaries, without requiring the center to be a local brightness maximum or
+minimum. It does not choose a single polarity for the whole image or path:
+directions may change along the feature. Both boundaries must still bracket the
+trusted centerline, and continuity, centering and width priors are unchanged.
+
+For acceptance, the local inside/outside contrast across each selected boundary
+must agree with that boundary's gradient direction and exceed `min_contrast`.
+Both gradient magnitudes must exceed `min_gradient`. A missing transition on
+one side remains unsupported even if continuity supplies a plausible candidate.
+Smoothing along the feature can weaken evidence where a transition reverses sign.
+
+Allowing either sign also permits more competing tissue edges; inspect the
+overlays rather than interpreting a larger accepted count as proof of accuracy.
+The existing bright/dark modes remain available and retain their original costs
+and contrast checks.
+
 ## Why a broader pair can win
 
 The previous tracking cost rewarded strong, correctly signed gradients, smooth
@@ -63,14 +90,16 @@ The new nonnegative `tracking.width_penalty` adds a soft cost proportional to
 image/prior cost is:
 
 ```text
--asinh(left_signed_gradient / scale)
--asinh(right_signed_gradient / scale)
+-asinh(left_edge_response / scale)
+-asinh(right_edge_response / scale)
 + (pair_midpoint_nm / track_center_tolerance_nm)^2
 + track_width_penalty * total_width_nm / 100
 ```
 
 A quadratic boundary-motion cost couples successive positions. Dynamic
 programming solves the discrete paired-boundary problem over the whole path.
+Edge responses are absolute gradients in `any` mode and polarity-signed gradients
+in the constrained `bright`/`dark` modes.
 `scale` is the larger of `min_gradient` and a robust gradient scale computed
 from the smoothed strip. The width penalty is dimensionless cost per 100 nm;
 its numerical value is not a physical thickness or a confidence probability.
@@ -114,6 +143,9 @@ The new requested neighborhood was inspected over x=1100–1400, y=270–410 px;
 the annotated band in that window lies mostly near y=360–380 px. These are
 **pixel coordinates**, not nm; source calibration is approximately 15.61 nm/px.
 The following uses sigma 15 nm with the other settings held fixed:
+
+These historical sensitivity runs used `bright` polarity, not the current `any`
+mode; the figures and counts below are not an evaluation of independent polarity.
 
 | Width penalty | Median candidate width in new ROI | Supported / sampled, new ROI | Supported / sampled, previous ROI |
 | --- | --- | --- | --- |
@@ -180,9 +212,9 @@ the represented population. Summary statistics are descriptive.
 ## Tests
 
 ```bash
-python -m unittest discover -s src/bmseg/tests -v
+python -m pytest -q tests
 ```
 
-Tests cover polarity, known and varying widths, transient and persistent competing
-boundaries, missing evidence, the width-prior trade-off, support thresholds,
-image sampling, normal orientation and invalid image calibration.
+Polarity tests cover all four neighboring-intensity combinations, reversing the
+profile direction, legacy bright/dark results, missing boundaries, and a neighbor
+changing from darker to brighter along one continuous feature.
