@@ -1,6 +1,6 @@
 """Measure source-image thickness perpendicular to annotated TEM centerlines.
 
-Run ``python masked_image_analysis.py``; edit masked_image_analysis.json to configure.
+Run ``python -m bmseg.masked_image_analysis``; edit masked_image_analysis.json to configure.
 Widths are apparent image widths, not corrected for the microscope PSF.
 """
 
@@ -16,7 +16,7 @@ from scipy import ndimage
 from skimage.measure import label
 from skimage.morphology import skeletonize
 
-from nexus_image_dataset import NexusImageDataset
+from bmseg.io.nexus import NexusImageDataset
 
 CONFIG_PATH = Path(__file__).with_suffix(".json")
 
@@ -505,15 +505,14 @@ def main(config_path=CONFIG_PATH):
     config = load_config(config_path)
     sampling = SamplingParameters(**config["sampling"])
     tracking = TrackingParameters(**config["tracking"])
-    data_dir = config_path.parent / config["data_dir"]
-    output_dir = config_path.parent / config["output_dir"]
+    data_dir = (config_path.parent / config["data_dir"]).resolve()
+    output_dir = (config_path.parent / config["output_dir"]).resolve()
     roi = config.get("roi_px", None)
     show = config["show"]
 
     dataset = NexusImageDataset(data_dir)
-    images = {int(im.path.stem.split("_")[2]): im for im in dataset.images}
     image_id = config["image_id"]
-    source, annotation = images[image_id], dataset.annotations[image_id]
+    source, annotation = dataset.images[image_id], dataset.annotations[image_id]
     if not (
         np.allclose(source.x_nm, annotation.x_nm)
         and np.allclose(source.y_nm, annotation.y_nm)

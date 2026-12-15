@@ -1,7 +1,7 @@
 {
-  "data_dir": "data/TEM_nxs_files",
+  "data_dir": "../../data/TEM_nxs_files",
   "image_id": 44,
-  "output_dir": "results/thickness/tuned",
+  "output_dir": "../../results/thickness/tuned",
   "show": false,
   "sampling": {
     "spacing_nm": 40.0,

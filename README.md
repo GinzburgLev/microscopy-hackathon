@@ -9,16 +9,20 @@ Existing result files are retained as historical comparisons: in particular,
 
 ```bash
 pip install -e .
-python masked_image_analysis.py
+python -m bmseg.masked_image_analysis
 ```
 
-All run settings are in [`masked_image_analysis.json`](./masked_image_analysis.json).
+All run settings are in [`src/bmseg/masked_image_analysis.json`](./src/bmseg/masked_image_analysis.json).
 No command-line parameters are required. The former CLI switches and duplicated
 numeric defaults have been removed. Edit the JSON to select the dataset, image,
 output directory, ROI, display behavior and tuning values.
 
-The supplied configuration selects image 05, bright polarity, contrast 0.02,
-width penalty 0.1 and the upper ROI, saving to `results/thickness/tuned/`.
+The supplied configuration selects image 44, bright polarity, contrast 0.02,
+width penalty 0.25, and no ROI, saving to `results/thickness/tuned/`.
+The analysis module is [`src/bmseg/masked_image_analysis.py`](./src/bmseg/masked_image_analysis.py)
+and its tests are in [`src/bmseg/tests/`](./src/bmseg/tests/).
+The config's `../../data/…` and `../../results/…` paths keep data and results at
+repository level after moving the config into the package.
 Paths are resolved relative to the **configuration file**, not the terminal's
 working directory. Image IDs match filenames, not list indices: image 5 means
 `Os80_IIb_05`. The loader pairs Event1 source images with Event2 masks by ID.
@@ -71,7 +75,7 @@ programming solves the discrete paired-boundary problem over the whole path.
 from the smoothed strip. The width penalty is dimensionless cost per 100 nm;
 its numerical value is not a physical thickness or a confidence probability.
 
-Penalty **0** preserves the prior tracking objective; the supplied JSON uses **0.1**. Positive values
+Penalty **0** preserves the prior tracking objective; the supplied JSON uses **0.25**. Positive values
 express your preference for nearer competing boundaries. This is a soft
 preference, not a hard width cap or a rule that always picks the narrowest peak.
 Excessive penalties can choose weak/non-edge states near the minimum width:
@@ -81,12 +85,12 @@ those are flagged when support is insufficient or a search bound is reached.
 
 | JSON key | Supplied value | Effect and suggested comparison |
 | --- | --- | --- |
-| `tracking.width_penalty` | 0.1 | Main new control for competing inner/outer pairs. Compare 0, 0.05, 0.1, 0.15, 0.25 before trying larger values. |
+| `tracking.width_penalty` | 0.25 | Main new control for competing inner/outer pairs. Compare 0, 0.05, 0.1, 0.15, 0.25 before trying larger values. |
 | `tracking.smooth_nm` | 15 | Gaussian sigma **across** the feature. Compare 8 and 15 nm; lower values can preserve close transitions but also reveal texture/noise. |
 | `tracking.along_nm` | 200 | Gaussian sigma **along** the straightened feature. Compare 100, 200, 300 nm for noise versus lost local variation. |
 | `tracking.continuity_nm` | 15 | Boundary-motion scale per reference 80 nm arc step. Smaller = stronger continuity. Compare 10, 15, 25 nm. Stronger continuity can also lock onto a wrong smooth outer pair. |
-| `tracking.center_tolerance_nm` | 25 | Soft allowance for pair-midpoint offset. Compare 15 and 25 nm when centering is trusted. Cannot distinguish two pairs with the same midpoint. |
-| `tracking.max_width_nm` | 600 | Hard total-width bound; each side is searched out to half this value. Reduce only with a defensible physical upper bound; otherwise legitimate wide regions are censored. |
+| `tracking.center_tolerance_nm` | 50 | Soft allowance for pair-midpoint offset. Compare 15 and 25 nm when centering is trusted. Cannot distinguish two pairs with the same midpoint. |
+| `tracking.max_width_nm` | 1000 | Hard total-width bound; each side is searched out to half this value. Reduce only with a defensible physical upper bound; otherwise legitimate wide regions are censored. |
 | `tracking.min_width_nm` | 30 | Lower total-width bound, also setting each side's minimum distance to half this value. Do not lower it just to obtain tiny apparent widths below image resolution. |
 | `sampling.average_nm` | 60 | Median-ribbon half-length along the local tangent. Compare 30 and 60 nm near curvature or texture; 0 disables it. |
 
@@ -97,7 +101,7 @@ changes which candidate widths enter the histogram. `tracking.min_gradient` (def
 0.0005 normalized intensity/nm) checks gradient support and also sets the floor
 for image-cost scaling, so it can affect the balance with the priors.
 
-Geometry parameters: `sampling.spacing_nm 80` controls sampling, `sampling.tangent_radius_nm
+Geometry parameters: `sampling.spacing_nm 40` controls sampling, `sampling.tangent_radius_nm
 200` controls orientation fitting, and `sampling.half_length_nm 500` controls normal
 profile extent. Keep these fixed while comparing scoring parameters. Sampling
 changes the discretization as well as which positions are measured. A poor
@@ -176,7 +180,7 @@ the represented population. Summary statistics are descriptive.
 ## Tests
 
 ```bash
-python -m unittest -v test_masked_image_analysis
+python -m unittest discover -s src/bmseg/tests -v
 ```
 
 Tests cover polarity, known and varying widths, transient and persistent competing
