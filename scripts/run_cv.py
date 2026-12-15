@@ -9,7 +9,12 @@ from pathlib import Path
 from bmseg.evaluate import cross_validate, load_annotated, summarise
 from bmseg.segment.classical import AutoContextBaseline, BMBaseline, Params
 
-MODELS = {"classical": BMBaseline, "autocontext": AutoContextBaseline}   # add "unet" here
+def _unet():
+    from bmseg.segment.unet import UNetModel          # imported lazily: needs torch
+    return UNetModel
+
+
+MODELS = {"classical": lambda: BMBaseline, "autocontext": lambda: AutoContextBaseline, "unet": _unet}
 
 
 def main():
@@ -19,7 +24,7 @@ def main():
     ap.add_argument("--out", default=None, help="CSV path (default results/cv_<model>.csv)")
     a = ap.parse_args()
 
-    rows = cross_validate(load_annotated(a.data_dir), Params(), model_cls=MODELS[a.model])
+    rows = cross_validate(load_annotated(a.data_dir), Params(), model_cls=MODELS[a.model]())
     s = summarise(rows)
     print(f"\nCV over {s['n_images']} images: centre-line F1 {s['f1_mean']:.2f} "
           f"(range {s['f1_min']:.2f}-{s['f1_max']:.2f}), precision {s['precision_mean']:.2f}, "
