@@ -13,6 +13,7 @@ from pathlib import Path
 
 import numpy as np
 from scipy import ndimage
+from scipy.spatial import KDTree
 from skimage.measure import label
 from skimage.morphology import skeletonize
 
@@ -342,7 +343,7 @@ def width_groups(measurements):
 
 
 def width_statistics(widths):
-    """Descriptive statistics of raw width samples, not histogram-bin heights."""
+    """Descriptive statistics of calibrated length samples, not bin heights."""
     if not len(widths):
         return {
             key: None
@@ -367,6 +368,273 @@ def width_statistics(widths):
         "min_nm": float(np.min(widths)),
         "max_nm": float(np.max(widths)),
     }
+
+
+def measure_annotation_fragments(
+    mask, *, pixel_width_nm, pixel_height_nm, connection_distance_nm
+):
+    """Measure the full annotation skeleton, independent of thickness sampling.
+
+    Join disconnected components only when an endpoint of either lies within
+    the threshold of any pixel in the other. Joining is transitive. Length is
+    the sum of unique physical pixel-graph edges, including branches and loops.
+    Diagonal shortcuts beside an orthogonal connection are omitted. Gaps do not
+    contribute to observed length; a minimum spanning set of virtual bridges is
+    reported separately for an optional gap-inclusive length.
+    """
+    skeleton = skeletonize(np.asarray(mask, dtype=bool))
+    labels = np.asarray(label(skeleton, connectivity=2))
+    component_count = int(labels.max())
+    points = np.argwhere(skeleton)
+    point_labels = labels[tuple(points.T)]
+    degree = np.zeros(skeleton.shape, dtype=np.uint8)
+    lengths = np.zeros(component_count + 1)
+    # Four offsets enumerate each undirected 8-neighbor edge exactly once.
+    for dy, dx in ((0, 1), (1, 0), (1, 1), (1, -1)):
+        target = points + [dy, dx]
+        inside = ((target >= 0) & (target < np.array(skeleton.shape))).all(axis=1)
+        source, target = points[inside], target[inside]
+        connected = skeleton[tuple(target.T)]
+        if dy and dx:
+            connected &= ~(
+                skeleton[source[:, 0] + dy, source[:, 1]]
+                | skeleton[source[:, 0], source[:, 1] + dx]
+            )
+        source, target = source[connected], target[connected]
+        degree[tuple(source.T)] += 1
+        degree[tuple(target.T)] += 1
+        edge_length = np.hypot(dy * pixel_height_nm, dx * pixel_width_nm)
+        lengths += np.bincount(
+            labels[tuple(source.T)],
+            weights=np.full(len(source), edge_length),
+            minlength=component_count + 1,
+        )
+
+    endpoints = np.flatnonzero(degree[tuple(points.T)] <= 1)
+    endpoint_points = points[endpoints]
+    endpoint_edge_distances = np.minimum.reduce(
+        [
+            endpoint_points[:, 0] * pixel_height_nm,
+            (skeleton.shape[0] - 1 - endpoint_points[:, 0]) * pixel_height_nm,
+            endpoint_points[:, 1] * pixel_width_nm,
+            (skeleton.shape[1] - 1 - endpoint_points[:, 1]) * pixel_width_nm,
+        ]
+    )
+    physical = points * [pixel_height_nm, pixel_width_nm]
+    candidates = {}
+    if len(points) and len(endpoints) and connection_distance_nm > 0:
+        tree = KDTree(physical)
+        neighborhoods = tree.query_ball_point(
+            physical[endpoints], connection_distance_nm
+        )
+        for endpoint, neighbors in zip(endpoints, neighborhoods, strict=True):
+            own = int(point_labels[endpoint])
+            for other in neighbors:
+                other_label = int(point_labels[other])
+                if own == other_label:
+                    continue
+                pair = tuple(sorted((own, other_label)))
+                distance = float(np.linalg.norm(physical[endpoint] - physical[other]))
+                if pair not in candidates or distance < candidates[pair]["distance_nm"]:
+                    candidates[pair] = {
+                        "from_component_id": own,
+                        "to_component_id": other_label,
+                        "endpoint_row_col_px": points[endpoint].tolist(),
+                        "target_row_col_px": points[other].tolist(),
+                        "distance_nm": distance,
+                    }
+
+    parent = list(range(component_count + 1))
+
+    def root(component):
+        while parent[component] != component:
+            parent[component] = parent[parent[component]]
+            component = parent[component]
+        return component
+
+    bridges = []
+    for bridge in sorted(
+        candidates.values(),
+        key=lambda b: (b["distance_nm"], b["from_component_id"], b["to_component_id"]),
+    ):
+        a, b = root(bridge["from_component_id"]), root(bridge["to_component_id"])
+        if a != b:
+            parent[max(a, b)] = min(a, b)
+            bridges.append(bridge)
+    groups = {}
+    for component in range(1, component_count + 1):
+        groups.setdefault(root(component), []).append(component)
+    fragments = []
+    for fragment_id, (group_root, members) in enumerate(
+        sorted(groups.items()), start=1
+    ):
+        observed_length = float(lengths[members].sum())
+        bridge_length = sum(
+            b["distance_nm"]
+            for b in bridges
+            if root(b["from_component_id"]) == group_root
+        )
+        member_endpoints = np.isin(point_labels[endpoints], members)
+        edge_distances = endpoint_edge_distances[member_endpoints]
+        near_boundary = edge_distances <= connection_distance_nm
+        fragments.append(
+            {
+                "fragment_id": fragment_id,
+                "component_ids": members,
+                "length_nm": observed_length,
+                "bridge_length_nm": bridge_length,
+                "length_with_bridges_nm": observed_length + bridge_length,
+                "boundary_censored": bool(near_boundary.any()),
+                "endpoint_count": len(edge_distances),
+                "boundary_endpoint_count": int(near_boundary.sum()),
+                "minimum_endpoint_edge_distance_nm": float(edge_distances.min())
+                if len(edge_distances)
+                else None,
+                "endpoints": [
+                    {
+                        "row_col_px": point.tolist(),
+                        "edge_distance_nm": float(distance),
+                        "near_image_edge": bool(near),
+                    }
+                    for point, distance, near in zip(
+                        endpoint_points[member_endpoints],
+                        edge_distances,
+                        near_boundary,
+                        strict=True,
+                    )
+                ],
+            }
+        )
+    return {
+        "connection_distance_nm": connection_distance_nm,
+        "skeleton_pixel_count": len(points),
+        "endpoint_count": len(endpoints),
+        "connected_component_count": component_count,
+        **summarize_fragment_lengths(fragments),
+        "fragments": fragments,
+        "bridges": bridges,
+    }
+
+
+def summarize_fragment_lengths(fragments):
+    """Observed lengths and censoring counts; no full-distribution estimates."""
+    lengths = [f["length_nm"] for f in fragments]
+    interior = [f["length_nm"] for f in fragments if not f["boundary_censored"]]
+    censored = [f["length_nm"] for f in fragments if f["boundary_censored"]]
+    stats = width_statistics(lengths)
+    return {
+        "fragment_count": len(fragments),
+        "fragment_lengths_nm": lengths,
+        "total_length_nm": float(sum(lengths)),
+        "boundary_censored_count": len(censored),
+        "interior_fragment_count": len(interior),
+        "boundary_censored_fraction": len(censored) / len(fragments)
+        if fragments
+        else None,
+        "observed_length_statistics": stats,
+        "interior_observed_length_statistics": width_statistics(interior),
+        "boundary_censored_observed_length_statistics": width_statistics(censored),
+        "full_length_lower_bounds": {
+            "mean_nm": stats["mean_nm"],
+            "median_nm": stats["median_nm"],
+            "total_nm": float(sum(lengths)),
+        },
+    }
+
+
+def plot_fragment_lengths(ax, continuity):
+    """Distinguish interior observations from boundary-censored lower bounds."""
+    from matplotlib.lines import Line2D
+
+    for i, record in enumerate(continuity):
+        fragments = record["fragments"]
+        lengths_um = np.array([f["length_nm"] for f in fragments]) / 1000
+        censored = np.array([f["boundary_censored"] for f in fragments], dtype=bool)
+        jitter = 0.12 * np.sin(np.arange(len(fragments)) * 2.4)
+        ax.scatter(
+            i + jitter[~censored],
+            lengths_um[~censored],
+            color="purple",
+            s=28,
+            alpha=0.8,
+            zorder=3,
+        )
+        ax.scatter(
+            i + jitter[censored],
+            lengths_um[censored],
+            color="darkorange",
+            marker="^",
+            s=32,
+            alpha=0.8,
+            zorder=3,
+        )
+        for xpos, length in zip(
+            i + jitter[censored], lengths_um[censored], strict=True
+        ):
+            ax.annotate(
+                "",
+                (xpos, length),
+                xytext=(0, 12),
+                textcoords="offset points",
+                arrowprops={"arrowstyle": "<-", "color": "darkorange", "lw": 0.8},
+            )
+        if len(fragments):
+            ax.plot(
+                i,
+                np.median(lengths_um),
+                marker="_",
+                ms=18,
+                color="black",
+                markeredgewidth=2,
+                zorder=4,
+            )
+        ax.text(
+            i,
+            0.98,
+            f"{int(censored.sum())}/{len(fragments)}",
+            transform=ax.get_xaxis_transform(),
+            va="top",
+            ha="center",
+            fontsize=8,
+        )
+    ax.margins(y=0.18)
+    ax.set_ylim(bottom=0)
+    ax.set(
+        title="(d) Fragment lengths: ↑ denotes a lower bound\nTop labels: near-edge / total fragments",
+        ylabel="Observed centerline length (µm)",
+    )
+    ax.legend(
+        handles=[
+            Line2D(
+                [],
+                [],
+                marker="o",
+                color="purple",
+                ls="none",
+                label="No near-edge endpoints",
+            ),
+            Line2D(
+                [],
+                [],
+                marker="^",
+                color="darkorange",
+                ls="none",
+                label="Near-edge endpoint: length ≥ shown",
+            ),
+            Line2D(
+                [],
+                [],
+                marker="_",
+                color="black",
+                ls="none",
+                ms=12,
+                label="Observed median (lower bound)",
+            ),
+        ],
+        fontsize="small",
+        loc="upper right",
+        bbox_to_anchor=(1, 0.9),
+    )
 
 
 def summarize_measurements(measurements):
@@ -567,7 +835,9 @@ def plot_batch_comparison(images):
     """Compare image-level acceptance and accepted-only width statistics."""
     import matplotlib.pyplot as plt
 
-    records = [record for record in images.values() if record["status"] == "complete"]
+    records = [
+        record for record in images.values() if "annotation_continuity" in record
+    ]
     fig, axes = plt.subplots(2, 2, figsize=(14, 10), constrained_layout=True)
     if not records:
         for ax in axes.flat:
@@ -581,18 +851,27 @@ def plot_batch_comparison(images):
         return fig
     x = np.arange(len(records))
     labels = [f"{record['image_id']:02d}" for record in records]
-    stats = [record["statistics"]["accepted"] for record in records]
+    stats = [
+        record.get("statistics", {}).get("accepted", width_statistics([]))
+        for record in records
+    ]
 
     def values(key):
         return np.array([s[key] if s[key] is not None else np.nan for s in stats])
 
     ax = axes[0, 0]
-    fractions = [r["profiles"]["accepted_fraction"] for r in records]
+    fractions = [r.get("profiles", {}).get("accepted_fraction") for r in records]
     heights = [100 * f if f is not None else 0 for f in fractions]
     ax.bar(x, heights, color="teal")
     for i, record in enumerate(records):
-        p = record["profiles"]
-        label = f"{p['accepted']}/{p['total']}" if p["total"] else "N/A (no profiles)"
+        p = record.get("profiles")
+        label = (
+            f"{p['accepted']}/{p['total']}"
+            if p and p["total"]
+            else "N/A (no profiles)"
+            if p
+            else "N/A (no width analysis)"
+        )
         ax.text(i, heights[i] + 1, label, ha="center", fontsize=8)
     ax.set(
         title="(a) Accepted / all attempted profiles",
@@ -614,32 +893,44 @@ def plot_batch_comparison(images):
     ax.legend()
 
     ax = axes[1, 0]
-    ax.bar(x - 0.18, values("sigma_nm"), width=0.36, label="Population σ")
+    continuity = [r["annotation_continuity"] for r in records]
+    raw_counts = [c["connected_component_count"] for c in continuity]
+    fragment_counts = [c["fragment_count"] for c in continuity]
+    ax.bar(
+        x - 0.18,
+        raw_counts,
+        width=0.36,
+        color="lightgray",
+        label="Connected skeleton components",
+    )
     ax.bar(
         x + 0.18,
-        values("q75_nm") - values("q25_nm"),
+        fragment_counts,
         width=0.36,
-        label="IQR (75th−25th percentile)",
+        color="purple",
+        label="After endpoint-distance joining",
     )
-    ax.set(title="(c) Accepted width dispersion", ylabel="Spread (nm)")
+    for i, count in enumerate(fragment_counts):
+        ax.annotate(
+            str(count),
+            (i + 0.18, count),
+            xytext=(0, 3),
+            textcoords="offset points",
+            ha="center",
+            fontsize=8,
+        )
+    threshold = continuity[0]["connection_distance_nm"]
+    ax.set(
+        title=f"(c) Annotation fragments · connection threshold {threshold:g} nm",
+        ylabel="Number of fragments",
+    )
     ax.legend()
 
-    ax = axes[1, 1]
-    bottom = np.zeros(len(records))
-    for key, label, color in (
-        ("accepted", "Accepted", "teal"),
-        ("rejected_detected", "Detected, not accepted", "orange"),
-        ("without_width", "Without width", "lightgray"),
-    ):
-        counts = np.array([record["profiles"][key] for record in records])
-        ax.bar(x, counts, bottom=bottom, label=label, color=color)
-        bottom += counts
-    ax.set(title="(d) Profile counts", ylabel="Number of profiles")
-    ax.legend()
+    plot_fragment_lengths(axes[1, 1], continuity)
     for ax in axes.flat:
         ax.set_xticks(x, labels)
         ax.set_xlabel("TEM image ID")
-    fig.suptitle("Annotated TEM images — width statistics use accepted profiles only")
+    fig.suptitle("Annotated TEM images — accepted widths and annotation fragmentation")
     return fig
 
 
@@ -673,6 +964,7 @@ def main(config_path=CONFIG_PATH):
     config = load_config(config_path)
     sampling = SamplingParameters(**config["sampling"])
     tracking = TrackingParameters(**config["tracking"])
+    connection_distance_nm = config["annotation_continuity"]["connection_distance_nm"]
     data_dir = (config_path.parent / config["data_dir"]).resolve()
     output_dir = (config_path.parent / config["output_dir"]).resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -697,6 +989,12 @@ def main(config_path=CONFIG_PATH):
             "counts": {},
         }
         images[str(image_id)] = record
+        record["annotation_continuity"] = measure_annotation_fragments(
+            annotation.image,
+            pixel_width_nm=annotation.pixel_width_nm,
+            pixel_height_nm=annotation.pixel_height_nm,
+            connection_distance_nm=connection_distance_nm,
+        )
         if image_id not in dataset.images:
             record.update(
                 status="missing_source",
@@ -762,9 +1060,24 @@ def main(config_path=CONFIG_PATH):
             "accepted_fraction": "Accepted / all attempted profiles, including profiles without a width.",
             "statistics": "Raw width samples in nm, not histogram-bin heights. Accepted-only unless labeled otherwise.",
             "sigma_nm": "Population standard deviation (ddof=0); not a Gaussian fit or standard error.",
-            "continuity_panel": "All sampled paths concatenated by feature_id; no connections across path breaks.",
+            "continuity_panel": "All sampled thickness paths concatenated by feature_id; no connections across path breaks.",
+            "annotation_fragments": "Full annotation skeleton, without thickness path pruning. Disconnected components join transitively when an endpoint of either is within connection_distance_nm (inclusive) of any point of the other.",
+            "fragment_length_nm": "Sum of observed unique pixel-graph edge lengths, calibrated for x/y pixel sizes; branches counted once, closed loops retained. Diagonal shortcuts beside orthogonal edges omitted. An isolated pixel has zero length.",
+            "fragment_bridges": "Minimum spanning set of eligible endpoint-to-point links. Virtual gaps are excluded from length_nm and included only in length_with_bridges_nm.",
+            "fragment_boundary_censoring": "Any original component endpoint within the connection threshold (inclusive) of the image frame flags the whole joined fragment as boundary-censored. Distance is to the outermost pixel-center lines (row 0/H-1, col 0/W-1), in physical nm. Closed loops without endpoints are not flagged by this endpoint-only criterion.",
+            "fragment_observed_statistics": "Descriptive statistics of observed lengths only. Near-edge lengths are lower bounds, not complete lengths. Interior-only statistics describe a selected subset, not the full population.",
+            "fragment_full_length_lower_bounds": "Observed mean, median and total are lower bounds on the corresponding full lengths of these same sampled fragments (assuming each observed length does not exceed its full length). No full-length sigma estimate or population inference is supplied.",
         },
         "images": images,
+    }
+    fragments = [
+        fragment
+        for r in images.values()
+        for fragment in r["annotation_continuity"]["fragments"]
+    ]
+    summary["annotation_continuity"] = {
+        "connection_distance_nm": connection_distance_nm,
+        **summarize_fragment_lengths(fragments),
     }
     summary_path = output_dir / "thickness_summary.json"
     summary_path.write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n")

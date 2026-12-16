@@ -118,6 +118,31 @@ def test_continuity_shows_all_paths_without_joining_disconnected_features():
         plt.close(fig)
 
 
+def test_fragment_plot_separates_censored_points_and_labels_the_median_as_a_bound():
+    fig, ax = plt.subplots()
+    try:
+        analysis.plot_fragment_lengths(
+            ax,
+            [
+                {
+                    "fragments": [
+                        {"length_nm": 1000.0, "boundary_censored": False},
+                        {"length_nm": 3000.0, "boundary_censored": True},
+                    ]
+                }
+            ],
+        )
+        assert ax.collections[0].get_offsets()[0, 1] == 1
+        assert ax.collections[1].get_offsets()[0, 1] == 3
+        assert ax.lines[0].get_ydata()[0] == 2  # observed median, not a KM estimate
+        labels = [text.get_text() for text in ax.get_legend().get_texts()]
+        assert "Observed median (lower bound)" in labels
+        assert any("No near-edge endpoints" in label for label in labels)
+        assert ax.texts[-1].get_text() == "1/2"
+    finally:
+        plt.close(fig)
+
+
 def test_batch_processes_all_annotated_ids_and_writes_one_summary(
     tmp_path, monkeypatch
 ):
@@ -150,6 +175,11 @@ def test_batch_processes_all_annotated_ids_and_writes_one_summary(
     assert calls == ["Os80_IIb_05", "Os80_IIb_11"]
     assert summary["analyzed_image_count"] == 2
     assert summary["images"]["17"]["status"] == "missing_source"
+    for record in summary["images"].values():
+        assert record["annotation_continuity"]["fragment_count"] == 1
+        assert record["annotation_continuity"]["fragment_lengths_nm"] == [11.0]
+    assert summary["annotation_continuity"]["fragment_count"] == 3
+    assert summary["annotation_continuity"]["total_length_nm"] == 33
     assert summary["images"]["11"]["statistics"]["accepted"]["mean_nm"] is None
     output = tmp_path / "outputs"
     assert len(list(output.glob("*.csv"))) == 2

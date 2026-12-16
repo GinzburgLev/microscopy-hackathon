@@ -35,6 +35,9 @@ Configuration groups:
 
 - Top level: `data_dir`, `output_dir`, `show`. Set `show` to `true` to display
   the per-image and comparison figures interactively after the batch finishes.
+- `annotation_continuity.connection_distance_nm`: endpoint-to-centerline gap
+  threshold in **nm**, currently 100. This controls fragment grouping, not the
+  unrelated width-tracking smoothness parameter `tracking.continuity_nm`.
 - `sampling`: profile spacing, tangent fitting, profile extent and tangent-ribbon
   averaging (`average_nm`). A separate minimum path-length setting is unnecessary:
   paths shorter than the tangent endpoint margins naturally have no samples.
@@ -214,7 +217,11 @@ Two additional files summarize the entire run:
   with explicit statuses so other images can still be processed.
 - [`thickness_comparison.png`](./results/thickness/thickness_comparison.png):
   accepted fraction with accepted/attempted counts; median and mean ± sigma;
-  sigma and interquartile range; and stacked profile counts per image.
+  annotation fragment counts before/after endpoint-distance joining; and
+  per-image observed fragment lengths with boundary-censoring flags and
+  the observed median explicitly labeled as a lower bound.
+  Panels (c) and (d) now show annotation continuity instead of width dispersion
+  and profile counts. Those width/profile statistics remain available in JSON.
 
 Definitions:
 
@@ -253,6 +260,102 @@ narrowness prior can introduce downward bias. Neighboring profiles are correlate
 histograms approximately weight features by sampled length, and rejection biases
 the represented population. Summary statistics are descriptive.
 
+## Annotation fragment continuity
+
+Annotation continuity is measured on the **full skeletonized annotation**, not
+on the subset used for thickness profiles. Endpoint margins, junction exclusion,
+width rejection thresholds and tracking parameters therefore do not change the
+fragment analysis.
+
+1. Identify 8-connected skeleton components. A connected branched network or a
+   closed loop counts as one component, not one component per branch.
+2. An endpoint has graph degree 1 (an isolated pixel, degree 0, is also treated
+   as an endpoint). Diagonal shortcuts beside an existing orthogonal connection
+   are omitted so little pixel triangles do not introduce false branches or
+   inflate lengths.
+3. Join two disconnected components if an endpoint of **either** lies within
+   `annotation_continuity.connection_distance_nm` of **any point** of the other,
+   including an interior point. Distance uses both calibrated pixel dimensions.
+   The comparison is inclusive: distance equal to the threshold joins.
+4. Joining is transitive: A near B and B near C form one fragment even if A is
+   far from C. Close interiors alone do not trigger a join when all endpoints
+   remain farther away. A closed loop cannot initiate a join because it has no
+   endpoints, but an endpoint from another component may join it. Threshold 0
+   disables virtual gap joining and leaves the connected skeleton components.
+
+The primary **fragment length** sums the physical lengths of unique graph edges
+in its member components, counting each branch once and retaining loops. For a
+pixel step `(dy, dx)`, length is `hypot(dy * pixel_height_nm, dx * pixel_width_nm)`.
+This is a calibrated digital-skeleton length approximation, not a smoothed-curve
+fit. Isolated pixels have zero length and are retained.
+
+**Missing annotation gaps are not included in the plotted length distribution.**
+For each fragment the JSON also reports virtual `bridge_length_nm` and
+`length_with_bridges_nm`. These use a minimum spanning set of eligible
+endpoint-to-point links, avoiding duplicated or cyclic gap lengths. This optional
+straight-gap estimate is kept separate from observed annotation length.
+
+`thickness_summary.json` now contains `annotation_continuity` for each annotation:
+
+- threshold, skeleton pixel/endpoint counts, original `connected_component_count`,
+  and threshold-joined `fragment_count`;
+- `fragment_lengths_nm`, `total_length_nm`, and `observed_length_statistics`
+  (count, mean, median, observed sigma, quartiles and range, all in nm);
+- boundary-censored/interior counts and fraction, separate observed statistics
+  for the two groups, and mean/median/total `full_length_lower_bounds`;
+- `fragments`: IDs, member component IDs, observed length, bridge length and
+  gap-inclusive length, `boundary_censored`, endpoint counts, minimum distance
+  to the frame, and endpoint coordinates/distances/near-edge flags;
+- `bridges`: the selected endpoint/target pixel coordinates (row, column), their
+  component IDs and physical gap distances.
+
+Fragment/component IDs refer to the full annotation skeleton and need not match
+the thickness CSV's `feature_id`, which labels paths after junction exclusions.
+
+A top-level `annotation_continuity` entry pools lengths and counts across all
+annotations, including those whose source/width analysis is unavailable. Fragment
+metrics depend only on the annotation and its calibration, not width acceptance.
+
+In the general comparison figure:
+
+- **(c)** Gray bars show original skeleton components; purple bars show fragment
+  counts after joining with the configured threshold.
+- **(d)** Purple circles highlight fragments with **no endpoint within the
+  threshold distance of the frame**. Orange upward triangles/arrows indicate
+  boundary-censored fragments: the shown length is only a lower bound.
+  The black horizontal marker is the **observed median (lower bound)** over
+  both groups. Labels at the top give near-edge/total fragment counts.
+  No combined boxplot or full-length population mean/sigma estimate is shown.
+
+### Image-edge censoring
+
+The edge margin reuses `annotation_continuity.connection_distance_nm`; there is
+no new parameter. An endpoint whose distance is **less than or equal to** this
+margin flags its entire joined fragment. Distances are physical nm to the frame
+at the outermost pixel-center lines (rows 0 and H−1, columns 0 and W−1), accounting
+for unequal x/y pixel sizes. All original component endpoints are checked;
+virtual joins do not erase a near-edge warning. This is intentionally conservative.
+Closed loops have no endpoints and are not flagged by this endpoint-only rule.
+A non-flagged fragment is not proof of complete biological annotation.
+
+For each sampled fragment, observed length is no greater than its full length.
+Consequently, the **mean, median and total observed lengths are lower bounds on
+those statistics for these same sampled fragments**, without assuming independent
+censoring. They are not estimates of the distribution of all biological fragments.
+The observed standard deviation is descriptive only: unlike the mean or median,
+it is **not** a lower bound on full-length standard deviation. Interior-only
+statistics also describe a selected subset, not an unbiased full population.
+
+Per-image and pooled JSON now use `observed_length_statistics` instead of the
+ambiguous `length_statistics`. They also include
+`interior_observed_length_statistics`,
+`boundary_censored_observed_length_statistics`, censoring counts/fractions and
+`full_length_lower_bounds`. Missing groups have null distribution statistics.
+This changes only annotation-length reporting, not thickness measurements or
+fragment connectivity.
+
+The initial 100 nm threshold is a tunable starting value, not a calibrated optimum.
+
 ## Tests
 
 ```bash
@@ -266,3 +369,7 @@ changing from darker to brighter along one continuous feature.
 Batch tests additionally cover shared-bin histogram stacking, acceptance
 fractions and sigma, all-path continuity, missing partners, per-image error
 reporting, and the per-image/aggregate output-file contract.
+
+Fragment tests additionally cover inclusive gap thresholds, endpoint-to-interior
+joins, transitive grouping, close interiors without nearby endpoints, branched
+networks, loops, anisotropic lengths/distances, isolated pixels and empty masks.

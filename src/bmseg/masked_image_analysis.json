@@ -2,6 +2,9 @@
   "data_dir": "../../data/TEM_nxs_files",
   "output_dir": "../../results/thickness",
   "show": false,
+  "annotation_continuity": {
+    "connection_distance_nm": 100.0
+  },
   "sampling": {
     "spacing_nm": 40.0,
     "tangent_radius_nm": 100.0,
