@@ -32,6 +32,9 @@ from bmseg.segment.classical import BMBaseline, Params
 # 05: 15.61 nm/px | 11, 28, 38, 39: 5.51 nm/px | 17, 26, 44, 46: 3.38 nm/px
 FOLDS: tuple[tuple[int, ...], ...] = ((5, 11, 17), (28, 26, 44), (38, 39, 46))
 
+# centre-line tolerances reported besides the main one (60 nm): how far off the hand-drawn line are the misses?
+TOLERANCES_NM: tuple[float, ...] = (30.0, 60.0, 120.0, 250.0, 500.0)
+
 # post-processing values tried on the validation image of each fold
 TUNE_GRID = {"hi": (0.5, 0.6, 0.75), "lo": (0.3, 0.4), "min_len_nm": (1000.0, 3000.0)}
 
@@ -79,9 +82,14 @@ def dice(a, b):
     return float(2 * (a & b).sum() / (a.sum() + b.sum() + 1e-9))
 
 
+def tolerance_scores(mask, gt, px, tolerances=TOLERANCES_NM):
+    """{"f1_at_120nm": ..., ...}: centre-line F1 at several tolerances, for the tolerance curve."""
+    return {f"f1_at_{t:g}nm": centreline_f1(mask, gt, px, t)[0] for t in tolerances}
+
+
 def _score(mask, gt, px):
     f1, prec, rec = centreline_f1(mask, gt, px)
-    return {"f1": f1, "precision": prec, "recall": rec, "dice": dice(mask, gt)}
+    return {"f1": f1, "precision": prec, "recall": rec, "dice": dice(mask, gt), **tolerance_scores(mask, gt, px)}
 
 
 def _tune(model, val, params):
