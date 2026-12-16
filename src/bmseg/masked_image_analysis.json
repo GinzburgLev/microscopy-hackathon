@@ -1,0 +1,26 @@
+{
+  "data_dir": "../../data/TEM_nxs_files",
+  "output_dir": "../../results/thickness",
+  "show": false,
+  "annotation_continuity": {
+    "connection_distance_nm": 100.0
+  },
+  "sampling": {
+    "spacing_nm": 40.0,
+    "tangent_radius_nm": 100.0,
+    "half_length_nm": 500.0,
+    "average_nm": 30.0
+  },
+  "tracking": {
+    "smooth_nm": 8.0,
+    "along_nm": 200.0,
+    "min_width_nm": 30.0,
+    "max_width_nm": 1000.0,
+    "continuity_nm": 15.0,
+    "center_tolerance_nm": 50.0,
+    "min_gradient": 0.0002,
+    "min_contrast": 0.0025,
+    "polarity": "any",
+    "width_penalty": 0.25
+  }
+}

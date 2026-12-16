@@ -1,0 +1,29 @@
+{
+  "source": "/home/lev/FAIRmat/microscopy_hackathon/microscopy-hackathon/data/TEM_nxs_files/Os80_IIb_05.nxs",
+  "annotation": "/home/lev/FAIRmat/microscopy_hackathon/microscopy-hackathon/data/TEM_nxs_files/Os80_IIb_05_Basallamina.nxs",
+  "pixel_width_nm": 15.6100340973353,
+  "pixel_height_nm": 15.6100340973353,
+  "parameters": {
+    "spacing_nm": 80.0,
+    "tangent_radius_nm": 200.0,
+    "half_length_nm": 500.0,
+    "search_nm": 150.0,
+    "smooth_nm": 15.0,
+    "min_contrast": 0.05,
+    "polarity": "dark",
+    "min_feature_length_nm": 200.0,
+    "method": "edges",
+    "edge_min_distance_nm": 20.0,
+    "edge_max_distance_nm": 300.0,
+    "edge_min_gradient": 0.0005
+  },
+  "counts": {
+    "no_right_edge": 223,
+    "no_edge_pair": 373,
+    "no_left_edge": 233,
+    "ok": 310,
+    "image_edge": 3
+  },
+  "median_nm": 258.72677568552865,
+  "mean_nm": 263.67975145675166
+}
