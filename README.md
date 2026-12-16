@@ -14,11 +14,15 @@ python -m bmseg.masked_image_analysis
 
 All run settings are in [`src/bmseg/masked_image_analysis.json`](./src/bmseg/masked_image_analysis.json).
 No command-line parameters are required. The former CLI switches and duplicated
-numeric defaults have been removed. Edit the JSON to select the dataset, image,
-output directory, ROI, display behavior and tuning values.
+numeric defaults have been removed. Edit the JSON to select the dataset,
+output directory, display behavior and tuning values. Every annotated image is
+processed automatically, in image-ID order; unannotated source images are skipped.
+The obsolete single-image `image_id` setting has been removed.
 
-The supplied configuration selects image 44, independent (`any`) polarity, contrast 0.02,
-width penalty 0.25, and no ROI, saving to `results/thickness/tuned/`.
+The supplied configuration uses independent (`any`) polarity, contrast 0.005,
+normal smoothing 10 nm and width penalty 0.15, saving to `results/thickness/`.
+The current dataset contains nine annotated images: 05, 11, 17, 26, 28, 38, 39,
+44 and 46. Source images and annotations are paired by their dictionary IDs.
 The analysis module is [`src/bmseg/masked_image_analysis.py`](./src/bmseg/masked_image_analysis.py)
 and polarity tests are in [`tests/test_thickness_polarity.py`](./tests/test_thickness_polarity.py).
 The config's `../../data/…` and `../../results/…` paths keep data and results at
@@ -29,9 +33,8 @@ working directory. Image IDs match filenames, not list indices: image 5 means
 
 Configuration groups:
 
-- Top level: `data_dir`, `image_id`, `output_dir`, `roi_px`, `show`.
-  Set `roi_px` to `null` to skip the ROI plot; its order is
-  `[xmin, xmax, ymin, ymax]` in pixels. Set `show` to `true` for interactive plots.
+- Top level: `data_dir`, `output_dir`, `show`. Set `show` to `true` to display
+  the per-image and comparison figures interactively after the batch finishes.
 - `sampling`: profile spacing, tangent fitting, profile extent and tangent-ribbon
   averaging (`average_nm`). A separate minimum path-length setting is unnecessary:
   paths shorter than the tangent endpoint margins naturally have no samples.
@@ -43,7 +46,7 @@ validation. Image-shape, finite-intensity, calibration, registration and
 usable-contrast checks remain because they concern the input data.
 Algorithmic constants (e.g. gradient normalization and grid construction) and
 plot styling remain in code; they are not experiment-specific tuning settings.
-Each result JSON includes the full configuration snapshot for reproducibility.
+The single batch summary JSON includes the full configuration snapshot for reproducibility.
 
 For programmatic use, `load_config()` reads the default file. Construct
 `SamplingParameters(**config['sampling'])` and
@@ -104,7 +107,7 @@ in the constrained `bright`/`dark` modes.
 from the smoothed strip. The width penalty is dimensionless cost per 100 nm;
 its numerical value is not a physical thickness or a confidence probability.
 
-Penalty **0** preserves the prior tracking objective; the supplied JSON uses **0.25**. Positive values
+Penalty **0** preserves the prior tracking objective; the supplied JSON uses **0.15**. Positive values
 express your preference for nearer competing boundaries. This is a soft
 preference, not a hard width cap or a rule that always picks the narrowest peak.
 Excessive penalties can choose weak/non-edge states near the minimum width:
@@ -114,8 +117,8 @@ those are flagged when support is insufficient or a search bound is reached.
 
 | JSON key | Supplied value | Effect and suggested comparison |
 | --- | --- | --- |
-| `tracking.width_penalty` | 0.25 | Main new control for competing inner/outer pairs. Compare 0, 0.05, 0.1, 0.15, 0.25 before trying larger values. |
-| `tracking.smooth_nm` | 15 | Gaussian sigma **across** the feature. Compare 8 and 15 nm; lower values can preserve close transitions but also reveal texture/noise. |
+| `tracking.width_penalty` | 0.15 | Main new control for competing inner/outer pairs. Compare 0, 0.05, 0.1, 0.15, 0.25 before trying larger values. |
+| `tracking.smooth_nm` | 10 | Gaussian sigma **across** the feature. Compare 8 and 15 nm; lower values can preserve close transitions but also reveal texture/noise. |
 | `tracking.along_nm` | 200 | Gaussian sigma **along** the straightened feature. Compare 100, 200, 300 nm for noise versus lost local variation. |
 | `tracking.continuity_nm` | 15 | Boundary-motion scale per reference 80 nm arc step. Smaller = stronger continuity. Compare 10, 15, 25 nm. Stronger continuity can also lock onto a wrong smooth outer pair. |
 | `tracking.center_tolerance_nm` | 50 | Soft allowance for pair-midpoint offset. Compare 15 and 25 nm when centering is trusted. Cannot distinguish two pairs with the same midpoint. |
@@ -123,8 +126,8 @@ those are flagged when support is insufficient or a search bound is reached.
 | `tracking.min_width_nm` | 30 | Lower total-width bound, also setting each side's minimum distance to half this value. Do not lower it just to obtain tiny apparent widths below image resolution. |
 | `sampling.average_nm` | 60 | Median-ribbon half-length along the local tangent. Compare 30 and 60 nm near curvature or texture; 0 disables it. |
 
-**Support flags, not a substitute for edge selection:** `tracking.min_contrast` (default
-0.02, in units of the source 1st–99th percentile intensity range) is applied
+**Support flags, not a substitute for edge selection:** `tracking.min_contrast` (currently
+0.005, in units of the source 1st–99th percentile intensity range) is applied
 *after* tracking. Lowering it does not select different boundaries; it only
 changes which candidate widths enter the histogram. `tracking.min_gradient` (default
 0.0005 normalized intensity/nm) checks gradient support and also sets the floor
@@ -176,21 +179,61 @@ Saved comparisons in [`results/thickness/tuning/`](./results/thickness/tuning/):
   supported medians/counts. Median *candidate* widths include uncertain states.
 - Per-setting full-image measurement CSV and JSON parameter records.
 
-## Outputs and interpretation
+## Batch outputs and statistics
 
-Outputs are named `*_thickness_tracked` under the configured `output_dir`:
+Each successfully analyzed TEM image produces **two files** in `output_dir`:
 
-- `.png`: source/mask/skeleton, supported width segments, supported-only histogram,
-  and example smoothed profiles. Orange dotted segments are uncertain candidates.
-- `.csv`: every sampled position, physical-space normal, `feature_id`, `arc_nm`,
-  width/boundary offsets in nm, contrast and status.
-- `.json`: filenames, calibration, all analysis parameters, status counts,
-  supported-only summary statistics, and ROI counts if requested.
-- `_continuity.png`: raw straightened source and width versus arc length for
-  the path with the most ROI samples (or the longest sampled path without ROI).
-- `_roi.png`: zoomed image panels; histogram/examples still cover the whole image.
+- `Os80_IIb_NN_thickness_tracked.csv`: every attempted profile, including position,
+  physical-space normal, path ID, arc distance, candidate boundary offsets/width,
+  contrast and status. Rejected candidates and profiles without widths are retained.
+- `Os80_IIb_NN_thickness_tracked.png`: one four-panel report:
+  - **(a)** Raw source image with the annotation outline in cyan.
+  - **(b)** Raw source with accepted edge-to-edge segments colored by width;
+    orange dotted segments show rejected candidates.
+  - **(c)** Raw straightened profiles from **all sampled paths**, with accepted
+    boundaries in cyan and candidate boundaries in orange. Paths are concatenated
+    by `feature_id`, separated by blank rows/dashed lines, and never connected
+    across path breaks. The vertical axis is profile index, not physical arc
+    length; the CSV retains arc length within each individual path.
+  - **(d)** Stacked histogram with accepted profiles at the bottom (teal) and
+    detected-but-not-accepted candidates on top (orange), using identical bins.
+    The title gives accepted / all attempted profiles and the percentage.
+    Profiles without a measurable width cannot be histogrammed and are counted
+    separately in the title.
 
-Use a separate output directory for each experiment to preserve baseline files.
+Two additional files summarize the entire run:
+
+- [`thickness_summary.json`](./results/thickness/thickness_summary.json): input
+  directory, annotated IDs, config snapshot, aggregate status counts, and an
+  `images` dictionary keyed by image ID. Each completed image records source and
+  annotation paths, dimensions/dtype, calibration, annotated-pixel count, exact
+  status `counts`, profile totals/fractions, output filenames and width statistics.
+  Statistics are provided separately for accepted widths, rejected detected
+  widths, and all detected widths: count, mean, median, sigma, quartiles and range.
+  Missing source partners and per-image data/registration errors are reported
+  with explicit statuses so other images can still be processed.
+- [`thickness_comparison.png`](./results/thickness/thickness_comparison.png):
+  accepted fraction with accepted/attempted counts; median and mean ± sigma;
+  sigma and interquartile range; and stacked profile counts per image.
+
+Definitions:
+
+- **Detected:** a finite positive candidate width, including `low_support` and
+  `search_limit` candidates. These are tracker estimates, not validated detections.
+- **Accepted:** detected width with status `ok`.
+- **Acceptance fraction:** accepted / **all attempted profiles**, including
+  `image_edge` profiles without a width. The JSON also includes accepted / detected.
+- **Sigma:** population standard deviation (`ddof=0`) of the raw width samples in
+  nm. It is not a Gaussian fit, histogram-bin-height dispersion, standard error,
+  or confidence interval. The cross-image location/dispersion plots use
+  **accepted profiles only**; rejected candidates appear separately in histograms
+  and count comparisons.
+- If no accepted widths exist, distribution statistics are `null`; if no profiles
+  were attempted, the acceptance fraction is `null` (displayed as N/A).
+
+No new per-image JSON, separate continuity PNG, or ROI PNG is written. Existing
+historical outputs are not deleted. Use a separate output directory to keep
+experiments apart.
 
 The mask determines only centerline position/orientation. After skeletonization,
 short paths and junction neighborhoods are omitted; source/mask axes must match
@@ -201,8 +244,9 @@ a periodic closed-loop seam. The boundary grid is approximately half-pixel
 spaced, coarsened to at most about 128 distances per side for small-pixel images.
 Normal search extent must include the maximum half-width plus contrast margins.
 
-`low_support` and `search_limit` retain finite candidate widths for inspection,
-but **do not enter the histogram**. A continuous candidate through a weak gap
+`low_support` and `search_limit` retain finite candidate widths for inspection
+and appear in the orange rejected portion of the histogram, but **do not enter
+accepted-only statistics**. A continuous candidate through a weak gap
 is not independent evidence that the gap has been measured. Widths are apparent
 image boundary separations, not PSF-corrected physical thicknesses. The new
 narrowness prior can introduce downward bias. Neighboring profiles are correlated;
@@ -218,3 +262,7 @@ python -m pytest -q tests
 Polarity tests cover all four neighboring-intensity combinations, reversing the
 profile direction, legacy bright/dark results, missing boundaries, and a neighbor
 changing from darker to brighter along one continuous feature.
+
+Batch tests additionally cover shared-bin histogram stacking, acceptance
+fractions and sigma, all-path continuity, missing partners, per-image error
+reporting, and the per-image/aggregate output-file contract.

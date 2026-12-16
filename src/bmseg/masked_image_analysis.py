@@ -333,183 +333,339 @@ def measure_thickness(
     return skeleton, measurements, examples
 
 
-def plot_results(
-    image, mask, skeleton, measurements, examples, pixel_width_nm, pixel_height_nm
-):
-    """Overview, accepted width segments, histogram and method-specific profiles."""
-    import matplotlib.pyplot as plt
+def width_groups(measurements):
+    """Split finite positive candidate widths into accepted and rejected groups."""
+    detected = [m for m in measurements if np.isfinite(m.width_nm) and m.width_nm > 0]
+    accepted = np.array([m.width_nm for m in detected if m.status == "ok"], dtype=float)
+    rejected = np.array([m.width_nm for m in detected if m.status != "ok"], dtype=float)
+    return accepted, rejected
 
-    width_label = "Edge-to-edge width"
-    fig, axes = plt.subplots(2, 2, figsize=(14, 11), constrained_layout=True)
-    ax = axes[0, 0]
-    ax.imshow(image, cmap="gray")
-    ax.contour(mask, levels=[0.5], colors=["cyan"], linewidths=0.4)
-    y, x = np.where(skeleton)
-    ax.scatter(x, y, s=0.3, c="orange")
-    ax.set(
-        title="Annotation (cyan) and skeleton (orange)",
-        xlabel="x (px)",
-        ylabel="y (px)",
+
+def width_statistics(widths):
+    """Descriptive statistics of raw width samples, not histogram-bin heights."""
+    if not len(widths):
+        return {
+            key: None
+            for key in (
+                "mean_nm",
+                "median_nm",
+                "sigma_nm",
+                "q25_nm",
+                "q75_nm",
+                "min_nm",
+                "max_nm",
+            )
+        } | {"count": 0}
+    q25, q75 = np.percentile(widths, [25, 75])
+    return {
+        "count": len(widths),
+        "mean_nm": float(np.mean(widths)),
+        "median_nm": float(np.median(widths)),
+        "sigma_nm": float(np.std(widths, ddof=0)),
+        "q25_nm": float(q25),
+        "q75_nm": float(q75),
+        "min_nm": float(np.min(widths)),
+        "max_nm": float(np.max(widths)),
+    }
+
+
+def summarize_measurements(measurements):
+    accepted, rejected = width_groups(measurements)
+    detected = np.concatenate((accepted, rejected))
+    total = len(measurements)
+    return {
+        "counts": dict(Counter(m.status for m in measurements)),
+        "profiles": {
+            "total": total,
+            "detected": len(detected),
+            "accepted": len(accepted),
+            "rejected_detected": len(rejected),
+            "without_width": total - len(detected),
+            "accepted_fraction": len(accepted) / total if total else None,
+            "accepted_fraction_of_detected": len(accepted) / len(detected)
+            if len(detected)
+            else None,
+        },
+        "statistics": {
+            "accepted": width_statistics(accepted),
+            "rejected_detected": width_statistics(rejected),
+            "all_detected": width_statistics(detected),
+        },
+    }
+
+
+def plot_continuity(
+    ax, image, measurements, pixel_width_nm, pixel_height_nm, half_length_nm
+):
+    """Straighten every sampled path; never connect boundaries across path breaks."""
+    from matplotlib import colormaps
+
+    if not measurements:
+        ax.text(0.5, 0.5, "No sampled paths", ha="center", transform=ax.transAxes)
+        ax.set_title("(c) Continuity tracking")
+        return
+    offsets = np.linspace(-half_length_nm, half_length_nm, 201)
+    image = np.asarray(image, float)
+    blocks, paths, start = [], [], 0
+    for feature_id in sorted({m.feature_id for m in measurements}):
+        path = sorted(
+            (m for m in measurements if m.feature_id == feature_id),
+            key=lambda m: m.arc_nm,
+        )
+        profiles = [
+            ndimage.map_coordinates(
+                image,
+                np.array([m.row_px, m.col_px])[:, None]
+                + np.array([m.normal_y / pixel_height_nm, m.normal_x / pixel_width_nm])[
+                    :, None
+                ]
+                * offsets,
+                order=1,
+                mode="constant",
+                cval=np.nan,
+            )
+            for m in path
+        ]
+        blocks.extend(profiles)
+        paths.append((feature_id, path, start))
+        blocks.append(np.full(len(offsets), np.nan))
+        start += len(path) + 1
+    cmap = colormaps["gray"].with_extremes(bad="white")
+    ax.imshow(
+        np.asarray(blocks),
+        cmap=cmap,
+        aspect="auto",
+        interpolation="nearest",
+        extent=(-half_length_nm, half_length_nm, len(blocks) - 0.5, -0.5),
     )
-    ax = axes[0, 1]
-    ax.imshow(image, cmap="gray")
+    for feature_id, path, start in paths:
+        rows = np.arange(start, start + len(path))
+        accepted = np.array([m.status == "ok" for m in path])
+        for field in ("left_nm", "right_nm"):
+            boundaries = np.array([getattr(m, field) for m in path])
+            ax.plot(boundaries, rows, color="orange", lw=0.8)
+            ax.scatter(boundaries[accepted], rows[accepted], c="cyan", s=2)
+        ax.axhline(start + len(path) - 0.5, color="steelblue", lw=0.4, ls="--")
+        if len(path) >= max(3, len(measurements) / 60):
+            ax.text(
+                0.99,
+                1 - (start + len(path) / 2 + 0.5) / len(blocks),
+                str(feature_id),
+                transform=ax.transAxes,
+                ha="right",
+                va="top",
+                fontsize=6,
+                color="steelblue",
+                bbox={"facecolor": "white", "alpha": 0.6, "pad": 0},
+            )
+    ax.set(
+        title="(c) All sampled paths: raw strip + boundaries\nCyan: accepted; orange: candidate; dashed: path breaks",
+        xlabel="Normal distance from centerline (nm)",
+        ylabel="Profile index (paths concatenated)",
+    )
+
+
+def plot_image_report(source, annotation, measurements, sampling):
+    """One four-panel report with a common-bin stacked candidate histogram."""
+    import matplotlib.pyplot as plt
     from matplotlib.collections import LineCollection
 
-    weak = [m for m in measurements if m.status in ("low_support", "search_limit")]
-    segments = [
-        [
-            [
-                m.col_px + t * m.normal_x / pixel_width_nm,
-                m.row_px + t * m.normal_y / pixel_height_nm,
-            ]
-            for t in (m.left_nm, m.right_nm)
+    fig, axes = plt.subplots(2, 2, figsize=(15, 12), constrained_layout=True)
+    ax = axes[0, 0]
+    ax.imshow(source.image, cmap="gray")
+    if annotation.image.any():
+        ax.contour(annotation.image, levels=[0.5], colors=["cyan"], linewidths=0.5)
+    ax.set(title="(a) Raw source + annotation (cyan)", xlabel="x (px)", ylabel="y (px)")
+
+    ax = axes[0, 1]
+    ax.imshow(source.image, cmap="gray")
+    for accepted in (False, True):
+        selected = [
+            m
+            for m in measurements
+            if np.isfinite(m.width_nm)
+            and m.width_nm > 0
+            and (m.status == "ok") == accepted
         ]
-        for m in weak
-    ]
-    ax.add_collection(
-        LineCollection(
-            segments, colors="orange", linewidths=0.6, alpha=0.5, linestyles="dotted"
-        )
-    )
-    good = [m for m in measurements if m.status == "ok"]
-    if good:
         segments = [
             [
                 [
-                    m.col_px + t * m.normal_x / pixel_width_nm,
-                    m.row_px + t * m.normal_y / pixel_height_nm,
+                    m.col_px + t * m.normal_x / source.pixel_width_nm,
+                    m.row_px + t * m.normal_y / source.pixel_height_nm,
                 ]
                 for t in (m.left_nm, m.right_nm)
             ]
-            for m in good
+            for m in selected
         ]
-        lc = LineCollection(segments, cmap="viridis", linewidths=1.2)
-        lc.set_array(np.array([m.width_nm for m in good]))
-        ax.add_collection(lc)
-        fig.colorbar(lc, ax=ax, label=f"{width_label} (nm)")
+        if not selected:
+            continue
+        if accepted:
+            collection = LineCollection(segments, cmap="viridis", linewidths=1.0)
+            collection.set_array(np.array([m.width_nm for m in selected]))
+            fig.colorbar(collection, ax=ax, label="Accepted edge-to-edge width (nm)")
+        else:
+            collection = LineCollection(
+                segments,
+                colors="orange",
+                linewidths=0.6,
+                linestyles="dotted",
+                alpha=0.6,
+            )
+        ax.add_collection(collection)
     ax.set(
-        title=f"Source-image {width_label.lower()}\nOrange dotted: uncertain",
+        title="(b) Edge-to-edge widths\nColored: accepted; orange dotted: rejected candidates",
         xlabel="x (px)",
         ylabel="y (px)",
     )
-    ax = axes[1, 0]
-    widths = np.array([m.width_nm for m in good])
-    if len(widths):
-        ax.hist(widths, bins="fd", color="steelblue", edgecolor="white")
-        ax.axvline(
-            np.median(widths),
-            color="darkred",
-            label=f"Median {np.median(widths):.1f} nm",
-        )
-        ax.legend()
-    else:
-        ax.text(
-            0.5,
-            0.5,
-            "No accepted measurements; inspect parameters.",
-            ha="center",
-            transform=ax.transAxes,
-        )
-    ax.set(
-        title=f"Thickness: {len(good)} / {len(measurements)} profiles accepted",
-        xlabel=f"Apparent {width_label} (nm)",
-        ylabel="Count of profiles",
+
+    plot_continuity(
+        axes[1, 0],
+        source.image,
+        measurements,
+        source.pixel_width_nm,
+        source.pixel_height_nm,
+        sampling.half_length_nm,
     )
     ax = axes[1, 1]
-    for i, (m, detail) in enumerate(examples):
-        signal = detail["smooth"]
-        signal = (signal - signal.min()) / max(np.ptp(signal), 1e-12)
-        (line,) = ax.plot(
-            detail["offsets"], signal + i * 1.5, lw=1, label=f"{m.width_nm:.0f} nm"
+    accepted, rejected = width_groups(measurements)
+    detected = np.concatenate((accepted, rejected))
+    if len(detected):
+        bins = np.histogram_bin_edges(detected, bins="fd")
+        ax.hist(
+            [accepted, rejected],
+            bins=bins,
+            stacked=True,
+            color=["teal", "orange"],
+            edgecolor="white",
+            label=[
+                f"Accepted ({len(accepted)})",
+                f"Detected, not accepted ({len(rejected)})",
+            ],
         )
-        ax.vlines(
-            [m.left_nm, m.right_nm],
-            i * 1.5,
-            i * 1.5 + 1,
-            colors=line.get_color(),
-            linestyles="--",
-        )
-    if examples:
-        ax.legend(title=f"Example {width_label}", fontsize="small")
+        if len(accepted):
+            ax.axvline(
+                np.median(accepted),
+                color="darkred",
+                ls="--",
+                label=f"Accepted median: {np.median(accepted):.1f} nm",
+            )
+        ax.legend(fontsize="small")
+    else:
+        ax.text(0.5, 0.5, "No detected widths", ha="center", transform=ax.transAxes)
+    total = len(measurements)
+    fraction = f"{len(accepted) / total:.1%}" if total else "N/A"
     ax.set(
-        title="Smoothed source profiles; dashed detected boundaries",
-        xlabel="Distance from skeleton (nm)",
-        ylabel="Scaled intensity + offset",
+        title=f"(d) Accepted: {len(accepted)}/{total} attempted ({fraction})\n{total - len(detected)} profiles without a measurable width",
+        xlabel="Apparent edge-to-edge width (nm)",
+        ylabel="Number of profiles",
     )
+    fig.suptitle(source.path.name)
     return fig
 
 
-def plot_track_diagnostics(
-    image, measurements, pixel_width_nm, pixel_height_nm, *, feature_id=None
-):
-    """Show width continuity and low-support gaps for the longest sampled path."""
+def plot_batch_comparison(images):
+    """Compare image-level acceptance and accepted-only width statistics."""
     import matplotlib.pyplot as plt
 
-    counts = Counter(m.feature_id for m in measurements)
-    fig, axes = plt.subplots(1, 2, figsize=(11, 8), constrained_layout=True)
-    if not counts:
+    records = [record for record in images.values() if record["status"] == "complete"]
+    fig, axes = plt.subplots(2, 2, figsize=(14, 10), constrained_layout=True)
+    if not records:
+        for ax in axes.flat:
+            ax.text(
+                0.5,
+                0.5,
+                "No successfully analyzed images",
+                ha="center",
+                transform=ax.transAxes,
+            )
         return fig
-    if feature_id is None:
-        feature_id = counts.most_common(1)[0][0]
-    path = sorted(
-        (m for m in measurements if m.feature_id == feature_id), key=lambda m: m.arc_nm
+    x = np.arange(len(records))
+    labels = [f"{record['image_id']:02d}" for record in records]
+    stats = [record["statistics"]["accepted"] for record in records]
+
+    def values(key):
+        return np.array([s[key] if s[key] is not None else np.nan for s in stats])
+
+    ax = axes[0, 0]
+    fractions = [r["profiles"]["accepted_fraction"] for r in records]
+    heights = [100 * f if f is not None else 0 for f in fractions]
+    ax.bar(x, heights, color="teal")
+    for i, record in enumerate(records):
+        p = record["profiles"]
+        label = f"{p['accepted']}/{p['total']}" if p["total"] else "N/A (no profiles)"
+        ax.text(i, heights[i] + 1, label, ha="center", fontsize=8)
+    ax.set(
+        title="(a) Accepted / all attempted profiles",
+        ylabel="Accepted (%)",
+        ylim=(0, 112),
     )
-    radius = (
-        max(
-            (
-                max(abs(m.left_nm), abs(m.right_nm))
-                for m in path
-                if np.isfinite(m.left_nm)
-            ),
-            default=300.0,
-        )
-        + 100
+
+    ax = axes[0, 1]
+    ax.plot(x, values("median_nm"), "o-", label="Median")
+    ax.errorbar(
+        x,
+        values("mean_nm"),
+        yerr=values("sigma_nm"),
+        fmt="s--",
+        capsize=3,
+        label="Mean ± population σ",
     )
-    offsets = np.linspace(-radius, radius, 201)
-    profiles = [
-        ndimage.map_coordinates(
-            np.asarray(image, float),
-            np.array([m.row_px, m.col_px])[:, None]
-            + np.array([m.normal_y / pixel_height_nm, m.normal_x / pixel_width_nm])[
-                :, None
-            ]
-            * offsets,
-            order=1,
-            mode="constant",
-            cval=np.nan,
-        )
-        for m in path
-    ]
-    arc = np.array([m.arc_nm for m in path]) / 1000
-    axes[0].imshow(
-        profiles,
-        cmap="gray",
-        aspect="auto",
-        extent=(offsets[0], offsets[-1], arc[-1], arc[0]),
+    ax.set(title="(b) Accepted width location and spread", ylabel="Width (nm)")
+    ax.legend()
+
+    ax = axes[1, 0]
+    ax.bar(x - 0.18, values("sigma_nm"), width=0.36, label="Population σ")
+    ax.bar(
+        x + 0.18,
+        values("q75_nm") - values("q25_nm"),
+        width=0.36,
+        label="IQR (75th−25th percentile)",
     )
-    supported = np.array([m.status == "ok" for m in path])
-    for field in ("left_nm", "right_nm"):
-        values = np.array([getattr(m, field) for m in path])
-        axes[0].plot(values, arc, color="orange", lw=0.8)
-        axes[0].scatter(values[supported], arc[supported], c="cyan", s=3)
-    width = np.array([m.width_nm for m in path])
-    axes[1].plot(width, arc, color="orange", lw=1, label="Tracked candidate")
-    axes[1].scatter(
-        width[supported], arc[supported], s=6, c="teal", label="Supported by image"
-    )
-    axes[1].set_ylim(arc[-1], arc[0])
-    axes[1].legend()
-    axes[0].set(
-        title=f"Path {feature_id}: raw straightened source + boundaries",
-        xlabel="Normal distance from centerline (nm)",
-        ylabel="Arc length (µm)",
-    )
-    axes[1].set(
-        title="Width continuity; orange-only sections are uncertain",
-        xlabel="Width (nm)",
-        ylabel="Arc length (µm)",
-    )
+    ax.set(title="(c) Accepted width dispersion", ylabel="Spread (nm)")
+    ax.legend()
+
+    ax = axes[1, 1]
+    bottom = np.zeros(len(records))
+    for key, label, color in (
+        ("accepted", "Accepted", "teal"),
+        ("rejected_detected", "Detected, not accepted", "orange"),
+        ("without_width", "Without width", "lightgray"),
+    ):
+        counts = np.array([record["profiles"][key] for record in records])
+        ax.bar(x, counts, bottom=bottom, label=label, color=color)
+        bottom += counts
+    ax.set(title="(d) Profile counts", ylabel="Number of profiles")
+    ax.legend()
+    for ax in axes.flat:
+        ax.set_xticks(x, labels)
+        ax.set_xlabel("TEM image ID")
+    fig.suptitle("Annotated TEM images — width statistics use accepted profiles only")
     return fig
+
+
+def analyze_image(source, annotation, sampling, tracking):
+    """Check registration and run the unchanged boundary tracker."""
+    for original, annotated in (
+        (source.x_nm, annotation.x_nm),
+        (source.y_nm, annotation.y_nm),
+    ):
+        if original.shape != annotated.shape or not np.allclose(original, annotated):
+            raise ValueError(
+                "Source and annotation axes differ; registration is required."
+            )
+        if len(original) < 2 or not np.allclose(
+            np.diff(original), np.diff(original)[0], rtol=1e-4
+        ):
+            raise ValueError("Regularly sampled spatial axes are required.")
+    _, measurements, _ = measure_thickness(
+        source.image,
+        annotation.image,
+        pixel_width_nm=source.pixel_width_nm,
+        pixel_height_nm=source.pixel_height_nm,
+        sampling=sampling,
+        tracking=tracking,
+    )
+    return measurements
 
 
 def main(config_path=CONFIG_PATH):
@@ -519,120 +675,109 @@ def main(config_path=CONFIG_PATH):
     tracking = TrackingParameters(**config["tracking"])
     data_dir = (config_path.parent / config["data_dir"]).resolve()
     output_dir = (config_path.parent / config["output_dir"]).resolve()
-    roi = config.get("roi_px", None)
-    show = config["show"]
-
-    dataset = NexusImageDataset(data_dir)
-    image_id = config["image_id"]
-    source, annotation = dataset.images[image_id], dataset.annotations[image_id]
-    if not (
-        np.allclose(source.x_nm, annotation.x_nm)
-        and np.allclose(source.y_nm, annotation.y_nm)
-    ):
-        raise ValueError("Source and annotation axes differ; registration is required.")
-    for axis in (source.x_nm, source.y_nm):
-        if len(axis) < 2 or not np.allclose(np.diff(axis), np.diff(axis)[0], rtol=1e-4):
-            raise ValueError("Regularly sampled spatial axes are required.")
-    skeleton, measurements, examples = measure_thickness(
-        source.image,
-        annotation.image,
-        pixel_width_nm=source.pixel_width_nm,
-        pixel_height_nm=source.pixel_height_nm,
-        sampling=sampling,
-        tracking=tracking,
-    )
     output_dir.mkdir(parents=True, exist_ok=True)
-    stem = output_dir / f"{source.path.stem}_thickness_tracked"
-    with stem.with_suffix(".csv").open("w", newline="") as handle:
-        writer = csv.DictWriter(
-            handle, fieldnames=list(Measurement.__dataclass_fields__)
-        )
-        writer.writeheader()
-        writer.writerows(asdict(m) for m in measurements)
+    dataset = NexusImageDataset(data_dir)
+
     import matplotlib
 
-    if not show:
+    if not config["show"]:
         matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    fig = plot_results(
-        source.image,
-        annotation.image,
-        skeleton,
-        measurements,
-        examples,
-        source.pixel_width_nm,
-        source.pixel_height_nm,
-    )
-    fig.suptitle(f"{source.path.name} — tracked")
-    fig.savefig(stem.with_suffix(".png"), dpi=180)
-    roi_measurements = []
-    if roi:
-        xmin, xmax, ymin, ymax = roi
-        roi_measurements = [
-            m
-            for m in measurements
-            if xmin <= m.col_px <= xmax and ymin <= m.row_px <= ymax
-        ]
-        zoom = plot_results(
-            source.image,
-            annotation.image,
-            skeleton,
-            measurements,
-            examples,
-            source.pixel_width_nm,
-            source.pixel_height_nm,
+    images = {}
+    counts = Counter()
+    for index, image_id in enumerate(sorted(dataset.annotations), start=1):
+        annotation = dataset.annotations[image_id]
+        print(
+            f"[{index}/{len(dataset.annotations)}] TEM image {image_id:02d}", flush=True
         )
-        zoom.set_size_inches(10, 12)
-        for ax in zoom.axes[:2]:
-            ax.set_xlim(xmin, xmax)
-            ax.set_ylim(ymax, ymin)
-        zoom.suptitle(
-            f"{source.path.name} — tracked: ROI\nHistogram and example profiles remain whole-image"
-        )
-        zoom.savefig(stem.with_name(f"{stem.name}_roi").with_suffix(".png"), dpi=180)
-        if not show:
-            plt.close(zoom)
-    feature_id = (
-        Counter(m.feature_id for m in roi_measurements).most_common(1)[0][0]
-        if roi_measurements
-        else None
-    )
-    diagnostic = plot_track_diagnostics(
-        source.image,
-        measurements,
-        source.pixel_width_nm,
-        source.pixel_height_nm,
-        feature_id=feature_id,
-    )
-    diagnostic.savefig(
-        stem.with_name(f"{stem.name}_continuity").with_suffix(".png"), dpi=160
-    )
-    if not show:
-        plt.close(diagnostic)
-    widths = [m.width_nm for m in measurements if m.status == "ok"]
-    summary = {
-        "source": str(source.path),
-        "annotation": str(annotation.path),
-        "pixel_width_nm": source.pixel_width_nm,
-        "pixel_height_nm": source.pixel_height_nm,
-        "method": "tracked",
-        "config": config,
-        "counts": dict(Counter(m.status for m in measurements)),
-        "median_nm": float(np.median(widths)) if widths else None,
-        "mean_nm": float(np.mean(widths)) if widths else None,
-    }
-    if roi:
-        summary["roi"] = {
-            "bounds_px": roi,
-            "counts": dict(Counter(m.status for m in roi_measurements)),
+        record = {
+            "image_id": image_id,
+            "annotation": str(annotation.path),
+            "counts": {},
         }
-    stem.with_suffix(".json").write_text(json.dumps(summary, indent=2) + "\n")
-    print(json.dumps(summary, indent=2))
-    print(f"Saved plots, measurements and configuration snapshot to {output_dir}")
-    if show:
+        images[str(image_id)] = record
+        if image_id not in dataset.images:
+            record.update(
+                status="missing_source",
+                error="Annotation has no corresponding source image.",
+            )
+            continue
+        source = dataset.images[image_id]
+        source_image = np.asarray(source.image)
+        record["input"] = {
+            "source": str(source.path),
+            "annotation": str(annotation.path),
+            "shape_px": list(source_image.shape),
+            "dtype": str(source_image.dtype),
+            "pixel_width_nm": source.pixel_width_nm,
+            "pixel_height_nm": source.pixel_height_nm,
+            "annotation_pixels": int(np.count_nonzero(np.asarray(annotation.image))),
+        }
+        try:
+            measurements = analyze_image(source, annotation, sampling, tracking)
+        except (ValueError, OSError) as exc:
+            record.update(status="error", error=str(exc))
+            print(f"  Failed: {exc}", flush=True)
+            continue
+        stem = output_dir / f"{source.path.stem}_thickness_tracked"
+        with stem.with_suffix(".csv").open("w", newline="") as handle:
+            writer = csv.DictWriter(
+                handle, fieldnames=list(Measurement.__dataclass_fields__)
+            )
+            writer.writeheader()
+            writer.writerows(asdict(m) for m in measurements)
+        fig = plot_image_report(source, annotation, measurements, sampling)
+        fig.savefig(stem.with_suffix(".png"), dpi=180)
+        if not config["show"]:
+            plt.close(fig)
+        record.update(status="complete", **summarize_measurements(measurements))
+        record["output"] = {
+            "csv": stem.with_suffix(".csv").name,
+            "png": stem.with_suffix(".png").name,
+        }
+        counts.update(record["counts"])
+        p = record["profiles"]
+        print(
+            f"  Accepted {p['accepted']}/{p['total']}; detected {p['detected']}",
+            flush=True,
+        )
+
+    summary = {
+        "input": {
+            "data_dir": str(data_dir),
+            "source_image_count": len(dataset.images),
+            "annotated_image_ids": sorted(dataset.annotations),
+        },
+        "config": config,
+        "method": "tracked",
+        "counts": dict(counts),
+        "analyzed_image_count": sum(r["status"] == "complete" for r in images.values()),
+        "failed_or_missing_image_count": sum(
+            r["status"] != "complete" for r in images.values()
+        ),
+        "definitions": {
+            "detected": "Finite positive candidate width, including low_support and search_limit.",
+            "accepted": "Detected width with status ok.",
+            "accepted_fraction": "Accepted / all attempted profiles, including profiles without a width.",
+            "statistics": "Raw width samples in nm, not histogram-bin heights. Accepted-only unless labeled otherwise.",
+            "sigma_nm": "Population standard deviation (ddof=0); not a Gaussian fit or standard error.",
+            "continuity_panel": "All sampled paths concatenated by feature_id; no connections across path breaks.",
+        },
+        "images": images,
+    }
+    summary_path = output_dir / "thickness_summary.json"
+    summary_path.write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n")
+    comparison = plot_batch_comparison(images)
+    comparison.savefig(output_dir / "thickness_comparison.png", dpi=180)
+    if config["show"]:
         plt.show()
-    plt.close(fig)
+    plt.close(comparison)
+    print(
+        f"Saved {summary['analyzed_image_count']} image reports, {summary_path.name} and thickness_comparison.png to {output_dir}",
+        flush=True,
+    )
+    return summary
 
 
 if __name__ == "__main__":

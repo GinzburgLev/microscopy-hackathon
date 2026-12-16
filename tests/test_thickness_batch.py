@@ -1,0 +1,183 @@
+"""Batch selection, accepted/rejected statistics and stacked report semantics."""
+
+import json
+from dataclasses import replace
+from pathlib import Path
+from types import SimpleNamespace
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+
+from bmseg import masked_image_analysis as analysis
+
+
+def measurement(width, status="ok", feature_id=1, arc_nm=0.0):
+    return analysis.Measurement(
+        feature_id,
+        8,
+        8,
+        0,
+        1,
+        width_nm=width,
+        left_nm=-width / 2,
+        right_nm=width / 2,
+        status=status,
+        arc_nm=arc_nm,
+    )
+
+
+def image(image_id, annotation=False):
+    data = np.arange(256, dtype=np.uint8).reshape(16, 16)
+    if annotation:
+        data = np.zeros((16, 16), bool)
+        data[8, 2:14] = True
+    return SimpleNamespace(
+        path=Path(f"Os80_IIb_{image_id:02d}{'_Basallamina' if annotation else ''}.nxs"),
+        image=data,
+        pixel_width_nm=1.0,
+        pixel_height_nm=1.0,
+        x_nm=np.arange(16),
+        y_nm=np.arange(16),
+    )
+
+
+def test_statistics_keep_rejected_widths_out_of_accepted_distribution():
+    samples = [
+        measurement(10),
+        measurement(20),
+        measurement(1000, "low_support"),
+        measurement(50, "search_limit"),
+        measurement(np.nan, "image_edge"),
+    ]
+    summary = analysis.summarize_measurements(samples)
+    assert summary["profiles"] == {
+        "total": 5,
+        "detected": 4,
+        "accepted": 2,
+        "rejected_detected": 2,
+        "without_width": 1,
+        "accepted_fraction": 0.4,
+        "accepted_fraction_of_detected": 0.5,
+    }
+    stats = summary["statistics"]["accepted"]
+    assert stats["mean_nm"] == stats["median_nm"] == 15
+    assert stats["sigma_nm"] == 5
+    assert summary["statistics"]["rejected_detected"]["count"] == 2
+    # Strict JSON serialization: absent distributions are null, never NaN.
+    empty = analysis.summarize_measurements([])
+    assert empty["profiles"]["accepted_fraction"] is None
+    assert empty["statistics"]["accepted"]["sigma_nm"] is None
+    json.dumps(empty, allow_nan=False)
+
+
+def test_report_stacks_rejected_on_accepted_in_the_same_bins():
+    samples = [
+        measurement(4),
+        measurement(6),
+        measurement(4, "low_support"),
+        measurement(6, "search_limit"),
+        measurement(np.nan, "image_edge"),
+    ]
+    sampling = analysis.SamplingParameters(**analysis.load_config()["sampling"])
+    fig = analysis.plot_image_report(
+        image(5), image(5, True), samples, replace(sampling, half_length_nm=10)
+    )
+    try:
+        histogram = fig.axes[3]
+        accepted, rejected = histogram.containers
+        assert sum(bar.get_height() for bar in accepted) == 2
+        assert sum(bar.get_height() for bar in rejected) == 2
+        for bottom, top in zip(accepted, rejected, strict=True):
+            assert top.get_x() == bottom.get_x()
+            assert top.get_y() == bottom.get_height()
+        assert "2/5" in histogram.get_title()
+        assert "40.0%" in histogram.get_title()
+        assert "without a measurable width" in histogram.get_title()
+    finally:
+        plt.close(fig)
+
+
+def test_continuity_shows_all_paths_without_joining_disconnected_features():
+    samples = [
+        measurement(4, feature_id=1),
+        measurement(6, feature_id=1, arc_nm=40),
+        measurement(8, feature_id=9),
+    ]
+    fig, ax = plt.subplots()
+    try:
+        analysis.plot_continuity(ax, image(5).image, samples, 1, 1, 10)
+        strip = np.asarray(ax.images[0].get_array())
+        assert strip.shape[0] == 5  # three profiles plus a gap after each path
+        assert np.isnan(strip[2]).all()
+        boundary_lines = [line for line in ax.lines if line.get_color() == "orange"]
+        assert len(boundary_lines) == 4  # two distinct boundary curves per path
+    finally:
+        plt.close(fig)
+
+
+def test_batch_processes_all_annotated_ids_and_writes_one_summary(
+    tmp_path, monkeypatch
+):
+    config = analysis.load_config()
+    config["data_dir"] = "inputs"
+    config["output_dir"] = "outputs"
+    config["sampling"]["half_length_nm"] = 10
+    config["show"] = False
+    path = tmp_path / "config.json"
+    path.write_text(json.dumps(config))
+    dataset = SimpleNamespace(
+        images={5: image(5), 11: image(11), 99: image(99)},
+        annotations={11: image(11, True), 17: image(17, True), 5: image(5, True)},
+    )
+    monkeypatch.setattr(analysis, "NexusImageDataset", lambda folder: dataset)
+    calls = []
+
+    def analyze(source, annotation, sampling, tracking):
+        calls.append(source.path.stem)
+        if source.path.stem.endswith("05"):
+            return [
+                measurement(4),
+                measurement(6, "low_support"),
+                measurement(np.nan, "image_edge"),
+            ]
+        return [measurement(6, "low_support")]
+
+    monkeypatch.setattr(analysis, "analyze_image", analyze)
+    summary = analysis.main(path)
+    assert calls == ["Os80_IIb_05", "Os80_IIb_11"]
+    assert summary["analyzed_image_count"] == 2
+    assert summary["images"]["17"]["status"] == "missing_source"
+    assert summary["images"]["11"]["statistics"]["accepted"]["mean_nm"] is None
+    output = tmp_path / "outputs"
+    assert len(list(output.glob("*.csv"))) == 2
+    assert len(list(output.glob("*.png"))) == 3  # two reports + comparison
+    assert [p.name for p in output.glob("*.json")] == ["thickness_summary.json"]
+    assert json.loads((output / "thickness_summary.json").read_text()) == summary
+    assert not list(output.glob("*99*"))
+
+
+def test_registration_failure_is_reported_without_stopping_other_images(
+    tmp_path, monkeypatch
+):
+    config = analysis.load_config() | {
+        "data_dir": "inputs",
+        "output_dir": "outputs",
+        "show": False,
+    }
+    path = tmp_path / "config.json"
+    path.write_text(json.dumps(config))
+    bad = image(5, True)
+    bad.x_nm = np.arange(16) * 2
+    dataset = SimpleNamespace(
+        images={5: image(5), 11: image(11)}, annotations={5: bad, 11: image(11, True)}
+    )
+    monkeypatch.setattr(analysis, "NexusImageDataset", lambda folder: dataset)
+    monkeypatch.setattr(analysis, "measure_thickness", lambda *a, **k: (None, [], []))
+    summary = analysis.main(path)
+    assert summary["images"]["5"]["status"] == "error"
+    assert "registration" in summary["images"]["5"]["error"]
+    assert summary["images"]["11"]["status"] == "complete"
+    assert summary["images"]["11"]["profiles"]["total"] == 0
