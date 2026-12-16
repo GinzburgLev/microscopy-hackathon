@@ -1,0 +1,3048 @@
+{
+  "input": {
+    "data_dir": "/home/lev/FAIRmat/microscopy_hackathon/microscopy-hackathon/data/TEM_nxs_files",
+    "source_image_count": 46,
+    "annotated_image_ids": [
+      5,
+      11,
+      17,
+      26,
+      28,
+      38,
+      39,
+      44,
+      46
+    ]
+  },
+  "config": {
+    "data_dir": "../../data/TEM_nxs_files",
+    "output_dir": "../../results/thickness",
+    "show": false,
+    "annotation_continuity": {
+      "connection_distance_nm": 100.0
+    },
+    "sampling": {
+      "spacing_nm": 40.0,
+      "tangent_radius_nm": 100.0,
+      "half_length_nm": 500.0,
+      "average_nm": 30.0
+    },
+    "tracking": {
+      "smooth_nm": 8.0,
+      "along_nm": 200.0,
+      "min_width_nm": 30.0,
+      "max_width_nm": 1000.0,
+      "continuity_nm": 15.0,
+      "center_tolerance_nm": 50.0,
+      "min_gradient": 0.0002,
+      "min_contrast": 0.0025,
+      "polarity": "any",
+      "width_penalty": 0.25
+    }
+  },
+  "method": "tracked",
+  "counts": {
+    "ok": 4943,
+    "low_support": 77,
+    "search_limit": 878,
+    "image_edge": 115
+  },
+  "analyzed_image_count": 9,
+  "failed_or_missing_image_count": 0,
+  "definitions": {
+    "detected": "Finite positive candidate width, including low_support and search_limit.",
+    "accepted": "Detected width with status ok.",
+    "accepted_fraction": "Accepted / all attempted profiles, including profiles without a width.",
+    "statistics": "Raw width samples in nm, not histogram-bin heights. Accepted-only unless labeled otherwise.",
+    "sigma_nm": "Population standard deviation (ddof=0); not a Gaussian fit or standard error.",
+    "continuity_panel": "All sampled thickness paths concatenated by feature_id; no connections across path breaks.",
+    "annotation_fragments": "Full annotation skeleton, without thickness path pruning. Disconnected components join transitively when an endpoint of either is within connection_distance_nm (inclusive) of any point of the other.",
+    "fragment_length_nm": "Sum of observed unique pixel-graph edge lengths, calibrated for x/y pixel sizes; branches counted once, closed loops retained. Diagonal shortcuts beside orthogonal edges omitted. An isolated pixel has zero length.",
+    "fragment_bridges": "Minimum spanning set of eligible endpoint-to-point links. Virtual gaps are excluded from length_nm and included only in length_with_bridges_nm.",
+    "fragment_boundary_censoring": "Any original component endpoint within the connection threshold (inclusive) of the image frame flags the whole joined fragment as boundary-censored. Distance is to the outermost pixel-center lines (row 0/H-1, col 0/W-1), in physical nm. Closed loops without endpoints are not flagged by this endpoint-only criterion.",
+    "fragment_observed_statistics": "Descriptive statistics of observed lengths only. Near-edge lengths are lower bounds, not complete lengths. Interior-only statistics describe a selected subset, not the full population.",
+    "fragment_full_length_lower_bounds": "Observed mean, median and total are lower bounds on the corresponding full lengths of these same sampled fragments (assuming each observed length does not exceed its full length). No full-length sigma estimate or population inference is supplied."
+  },
+  "images": {
+    "5": {
+      "image_id": 5,
+      "annotation": "/home/lev/FAIRmat/microscopy_hackathon/microscopy-hackathon/data/TEM_nxs_files/Os80_IIb_05_Basallamina.nxs",
+      "counts": {
+        "ok": 1970,
+        "low_support": 59,
+        "search_limit": 382,
+        "image_edge": 18
+      },
+      "annotation_continuity": {
+        "connection_distance_nm": 100.0,
+        "skeleton_pixel_count": 5766,
+        "endpoint_count": 46,
+        "connected_component_count": 21,
+        "fragment_count": 21,
+        "fragment_lengths_nm": [
+          2140.524234734254,
+          3023.8302904501434,
+          3496.5687972359747,
+          12503.939147331312,
+          1992.4586690595709,
+          1113.2094212765824,
+          13724.121224789207,
+          562.6110819705102,
+          2589.158415624077,
+          18584.152162191265,
+          3778.389603420883,
+          27024.696941248883,
+          2063.583435214021,
+          1648.5784024181905,
+          3119.0593825006017,
+          969.1218229676674,
+          3125.256091799257,
+          342.9612336413729,
+          1352.2569331023876,
+          219.64984832913728,
+          336.4953458091502
+        ],
+        "total_length_nm": 103710.62248511445,
+        "boundary_censored_count": 4,
+        "interior_fragment_count": 17,
+        "boundary_censored_fraction": 0.19047619047619047,
+        "observed_length_statistics": {
+          "count": 21,
+          "mean_nm": 4938.601070719735,
+          "median_nm": 2140.524234734254,
+          "sigma_nm": 6866.743231939545,
+          "q25_nm": 1113.2094212765824,
+          "q75_nm": 3496.5687972359747,
+          "min_nm": 219.64984832913728,
+          "max_nm": 27024.696941248883
+        },
+        "interior_observed_length_statistics": {
+          "count": 17,
+          "mean_nm": 5010.146640565556,
+          "median_nm": 2140.524234734254,
+          "sigma_nm": 7176.73352720535,
+          "q25_nm": 1113.2094212765824,
+          "q75_nm": 3496.5687972359747,
+          "min_nm": 219.64984832913728,
+          "max_nm": 27024.696941248883
+        },
+        "boundary_censored_observed_length_statistics": {
+          "count": 4,
+          "mean_nm": 4634.532398875001,
+          "median_nm": 2238.7565124508224,
+          "sigma_nm": 5341.933047549932,
+          "q25_nm": 1098.3165362790783,
+          "q75_nm": 5774.972375046745,
+          "min_nm": 336.4953458091502,
+          "max_nm": 13724.121224789207
+        },
+        "full_length_lower_bounds": {
+          "mean_nm": 4938.601070719735,
+          "median_nm": 2140.524234734254,
+          "total_nm": 103710.62248511445
+        },
+        "fragments": [
+          {
+            "fragment_id": 1,
+            "component_ids": [
+              1
+            ],
+            "length_nm": 2140.524234734254,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 2140.524234734254,
+            "boundary_censored": false,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 0,
+            "minimum_endpoint_edge_distance_nm": 1139.5324891054768,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  73,
+                  472
+                ],
+                "edge_distance_nm": 1139.5324891054768,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  148,
+                  564
+                ],
+                "edge_distance_nm": 2310.285046405624,
+                "near_image_edge": false
+              }
+            ]
+          },
+          {
+            "fragment_id": 2,
+            "component_ids": [
+              2
+            ],
+            "length_nm": 3023.8302904501434,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 3023.8302904501434,
+            "boundary_censored": false,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 0,
+            "minimum_endpoint_edge_distance_nm": 1763.9338529988888,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  113,
+                  852
+                ],
+                "edge_distance_nm": 1763.9338529988888,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  163,
+                  679
+                ],
+                "edge_distance_nm": 2544.4355578656537,
+                "near_image_edge": false
+              }
+            ]
+          },
+          {
+            "fragment_id": 3,
+            "component_ids": [
+              3
+            ],
+            "length_nm": 3496.5687972359747,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 3496.5687972359747,
+            "boundary_censored": false,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 0,
+            "minimum_endpoint_edge_distance_nm": 2934.686410299036,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  188,
+                  621
+                ],
+                "edge_distance_nm": 2934.686410299036,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  341,
+                  711
+                ],
+                "edge_distance_nm": 5323.021627191337,
+                "near_image_edge": false
+              }
+            ]
+          },
+          {
+            "fragment_id": 4,
+            "component_ids": [
+              4
+            ],
+            "length_nm": 12503.939147331312,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 12503.939147331312,
+            "boundary_censored": false,
+            "endpoint_count": 3,
+            "boundary_endpoint_count": 0,
+            "minimum_endpoint_edge_distance_nm": 5291.801558996666,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  339,
+                  1574
+                ],
+                "edge_distance_nm": 5291.801558996666,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  378,
+                  980
+                ],
+                "edge_distance_nm": 5900.592888792743,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  543,
+                  963
+                ],
+                "edge_distance_nm": 8476.248514853067,
+                "near_image_edge": false
+              }
+            ]
+          },
+          {
+            "fragment_id": 5,
+            "component_ids": [
+              5
+            ],
+            "length_nm": 1992.4586690595709,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 1992.4586690595709,
+            "boundary_censored": false,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 0,
+            "minimum_endpoint_edge_distance_nm": 5619.612275040708,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  360,
+                  715
+                ],
+                "edge_distance_nm": 5619.612275040708,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  469,
+                  758
+                ],
+                "edge_distance_nm": 7321.105991650255,
+                "near_image_edge": false
+              }
+            ]
+          },
+          {
+            "fragment_id": 6,
+            "component_ids": [
+              6
+            ],
+            "length_nm": 1113.2094212765824,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 1113.2094212765824,
+            "boundary_censored": false,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 0,
+            "minimum_endpoint_edge_distance_nm": 11301.664686470756,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  724,
+                  758
+                ],
+                "edge_distance_nm": 11301.664686470756,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  792,
+                  752
+                ],
+                "edge_distance_nm": 11738.745641196145,
+                "near_image_edge": false
+              }
+            ]
+          },
+          {
+            "fragment_id": 7,
+            "component_ids": [
+              7
+            ],
+            "length_nm": 13724.121224789207,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 13724.121224789207,
+            "boundary_censored": true,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 1,
+            "minimum_endpoint_edge_distance_nm": 93.6602045840118,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  790,
+                  1254
+                ],
+                "edge_distance_nm": 12331.926936894886,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  939,
+                  2041
+                ],
+                "edge_distance_nm": 93.6602045840118,
+                "near_image_edge": true
+              }
+            ]
+          },
+          {
+            "fragment_id": 8,
+            "component_ids": [
+              8
+            ],
+            "length_nm": 562.6110819705102,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 562.6110819705102,
+            "boundary_censored": false,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 0,
+            "minimum_endpoint_edge_distance_nm": 11504.595129736115,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  804,
+                  752
+                ],
+                "edge_distance_nm": 11738.745641196145,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  833,
+                  737
+                ],
+                "edge_distance_nm": 11504.595129736115,
+                "near_image_edge": false
+              }
+            ]
+          },
+          {
+            "fragment_id": 9,
+            "component_ids": [
+              9
+            ],
+            "length_nm": 2589.158415624077,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 2589.158415624077,
+            "boundary_censored": false,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 0,
+            "minimum_endpoint_edge_distance_nm": 9990.421822294591,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  920,
+                  732
+                ],
+                "edge_distance_nm": 11426.544959249439,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  1046,
+                  640
+                ],
+                "edge_distance_nm": 9990.421822294591,
+                "near_image_edge": false
+              }
+            ]
+          },
+          {
+            "fragment_id": 10,
+            "component_ids": [
+              10
+            ],
+            "length_nm": 18584.152162191265,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 18584.152162191265,
+            "boundary_censored": false,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 0,
+            "minimum_endpoint_edge_distance_nm": 109.2702386813471,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  1109,
+                  2040
+                ],
+                "edge_distance_nm": 109.2702386813471,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  1220,
+                  1338
+                ],
+                "edge_distance_nm": 11067.514175010727,
+                "near_image_edge": false
+              }
+            ]
+          },
+          {
+            "fragment_id": 11,
+            "component_ids": [
+              11
+            ],
+            "length_nm": 3778.389603420883,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 3778.389603420883,
+            "boundary_censored": false,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 0,
+            "minimum_endpoint_edge_distance_nm": 7461.596298526273,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  1072,
+                  624
+                ],
+                "edge_distance_nm": 9740.661276737226,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  1206,
+                  478
+                ],
+                "edge_distance_nm": 7461.596298526273,
+                "near_image_edge": false
+              }
+            ]
+          },
+          {
+            "fragment_id": 12,
+            "component_ids": [
+              12
+            ],
+            "length_nm": 27024.696941248883,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 27024.696941248883,
+            "boundary_censored": false,
+            "endpoint_count": 5,
+            "boundary_endpoint_count": 0,
+            "minimum_endpoint_edge_distance_nm": 1810.7639552908947,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  1230,
+                  1300
+                ],
+                "edge_distance_nm": 11660.695470709468,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  1252,
+                  949
+                ],
+                "edge_distance_nm": 12409.977107381563,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  1561,
+                  1002
+                ],
+                "edge_distance_nm": 7586.4765713049555,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  1810,
+                  1242
+                ],
+                "edge_distance_nm": 3699.578081068466,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  1931,
+                  1312
+                ],
+                "edge_distance_nm": 1810.7639552908947,
+                "near_image_edge": false
+              }
+            ]
+          },
+          {
+            "fragment_id": 13,
+            "component_ids": [
+              13
+            ],
+            "length_nm": 2063.583435214021,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 2063.583435214021,
+            "boundary_censored": false,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 0,
+            "minimum_endpoint_edge_distance_nm": 8070.38762832235,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  1265,
+                  517
+                ],
+                "edge_distance_nm": 8070.38762832235,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  1374,
+                  543
+                ],
+                "edge_distance_nm": 8476.248514853067,
+                "near_image_edge": false
+              }
+            ]
+          },
+          {
+            "fragment_id": 14,
+            "component_ids": [
+              14
+            ],
+            "length_nm": 1648.5784024181905,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 1648.5784024181905,
+            "boundary_censored": false,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 0,
+            "minimum_endpoint_edge_distance_nm": 8772.839162702438,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  1405,
+                  570
+                ],
+                "edge_distance_nm": 8897.71943548112,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  1485,
+                  629
+                ],
+                "edge_distance_nm": 8772.839162702438,
+                "near_image_edge": false
+              }
+            ]
+          },
+          {
+            "fragment_id": 15,
+            "component_ids": [
+              15
+            ],
+            "length_nm": 3119.0593825006017,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 3119.0593825006017,
+            "boundary_censored": false,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 0,
+            "minimum_endpoint_edge_distance_nm": 4839.1105701739425,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  1555,
+                  657
+                ],
+                "edge_distance_nm": 7680.136775888967,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  1737,
+                  654
+                ],
+                "edge_distance_nm": 4839.1105701739425,
+                "near_image_edge": false
+              }
+            ]
+          },
+          {
+            "fragment_id": 16,
+            "component_ids": [
+              16
+            ],
+            "length_nm": 969.1218229676674,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 969.1218229676674,
+            "boundary_censored": false,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 0,
+            "minimum_endpoint_edge_distance_nm": 3184.446955856401,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  1795,
+                  623
+                ],
+                "edge_distance_nm": 3933.7285925284955,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  1843,
+                  589
+                ],
+                "edge_distance_nm": 3184.446955856401,
+                "near_image_edge": false
+              }
+            ]
+          },
+          {
+            "fragment_id": 17,
+            "component_ids": [
+              17
+            ],
+            "length_nm": 3125.256091799257,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 3125.256091799257,
+            "boundary_censored": true,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 1,
+            "minimum_endpoint_edge_distance_nm": 46.8301022920059,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  1879,
+                  1301
+                ],
+                "edge_distance_nm": 2622.48572835233,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  2044,
+                  1386
+                ],
+                "edge_distance_nm": 46.8301022920059,
+                "near_image_edge": true
+              }
+            ]
+          },
+          {
+            "fragment_id": 18,
+            "component_ids": [
+              18
+            ],
+            "length_nm": 342.9612336413729,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 342.9612336413729,
+            "boundary_censored": false,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 0,
+            "minimum_endpoint_edge_distance_nm": 2341.5051146002947,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  1880,
+                  553
+                ],
+                "edge_distance_nm": 2606.875694254995,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  1897,
+                  541
+                ],
+                "edge_distance_nm": 2341.5051146002947,
+                "near_image_edge": false
+              }
+            ]
+          },
+          {
+            "fragment_id": 19,
+            "component_ids": [
+              19
+            ],
+            "length_nm": 1352.2569331023876,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 1352.2569331023876,
+            "boundary_censored": true,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 1,
+            "minimum_endpoint_edge_distance_nm": 46.8301022920059,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  1965,
+                  1330
+                ],
+                "edge_distance_nm": 1280.0227959814945,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  2044,
+                  1327
+                ],
+                "edge_distance_nm": 46.8301022920059,
+                "near_image_edge": true
+              }
+            ]
+          },
+          {
+            "fragment_id": 20,
+            "component_ids": [
+              20
+            ],
+            "length_nm": 219.64984832913728,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 219.64984832913728,
+            "boundary_censored": false,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 0,
+            "minimum_endpoint_edge_distance_nm": 718.0615684774237,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  1989,
+                  470
+                ],
+                "edge_distance_nm": 905.3819776454474,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  2001,
+                  465
+                ],
+                "edge_distance_nm": 718.0615684774237,
+                "near_image_edge": false
+              }
+            ]
+          },
+          {
+            "fragment_id": 21,
+            "component_ids": [
+              21
+            ],
+            "length_nm": 336.4953458091502,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 336.4953458091502,
+            "boundary_censored": true,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 1,
+            "minimum_endpoint_edge_distance_nm": 62.4401363893412,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  2026,
+                  447
+                ],
+                "edge_distance_nm": 327.81071604404127,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  2043,
+                  436
+                ],
+                "edge_distance_nm": 62.4401363893412,
+                "near_image_edge": true
+              }
+            ]
+          }
+        ],
+        "bridges": []
+      },
+      "input": {
+        "source": "/home/lev/FAIRmat/microscopy_hackathon/microscopy-hackathon/data/TEM_nxs_files/Os80_IIb_05.nxs",
+        "annotation": "/home/lev/FAIRmat/microscopy_hackathon/microscopy-hackathon/data/TEM_nxs_files/Os80_IIb_05_Basallamina.nxs",
+        "shape_px": [
+          2048,
+          2048
+        ],
+        "dtype": "uint8",
+        "pixel_width_nm": 15.6100340973353,
+        "pixel_height_nm": 15.6100340973353,
+        "annotation_pixels": 61658
+      },
+      "status": "complete",
+      "profiles": {
+        "total": 2429,
+        "detected": 2411,
+        "accepted": 1970,
+        "rejected_detected": 441,
+        "without_width": 18,
+        "accepted_fraction": 0.8110333470564018,
+        "accepted_fraction_of_detected": 0.8170883450850269
+      },
+      "statistics": {
+        "accepted": {
+          "count": 1970,
+          "mean_nm": 161.4096056228036,
+          "median_nm": 130.76923076923077,
+          "sigma_nm": 89.54817840980373,
+          "q25_nm": 92.30769230769226,
+          "q75_nm": 230.76923076923077,
+          "min_nm": 46.15384615384613,
+          "max_nm": 500.00000000000006
+        },
+        "rejected_detected": {
+          "count": 441,
+          "mean_nm": 54.055468341182596,
+          "median_nm": 38.46153846153845,
+          "sigma_nm": 43.747480583137566,
+          "q25_nm": 30.769230769230717,
+          "q75_nm": 53.84615384615381,
+          "min_nm": 30.769230769230717,
+          "max_nm": 330.7692307692308
+        },
+        "all_detected": {
+          "count": 2411,
+          "mean_nm": 141.7732827106531,
+          "median_nm": 115.38461538461536,
+          "sigma_nm": 92.8689920045623,
+          "q25_nm": 61.538461538461604,
+          "q75_nm": 215.38461538461536,
+          "min_nm": 30.769230769230717,
+          "max_nm": 500.00000000000006
+        }
+      },
+      "output": {
+        "csv": "Os80_IIb_05_thickness_tracked.csv",
+        "png": "Os80_IIb_05_thickness_tracked.png"
+      }
+    },
+    "11": {
+      "image_id": 11,
+      "annotation": "/home/lev/FAIRmat/microscopy_hackathon/microscopy-hackathon/data/TEM_nxs_files/Os80_IIb_11_Basallamina.nxs",
+      "counts": {
+        "image_edge": 30,
+        "ok": 423,
+        "search_limit": 126,
+        "low_support": 4
+      },
+      "annotation_continuity": {
+        "connection_distance_nm": 100.0,
+        "skeleton_pixel_count": 4153,
+        "endpoint_count": 23,
+        "connected_component_count": 11,
+        "fragment_count": 11,
+        "fragment_lengths_nm": [
+          372.87968089858975,
+          187.5810699074785,
+          118.78288369474342,
+          316.43921470640953,
+          453.25237105402,
+          464.8268749967152,
+          1992.9321305701585,
+          5954.801753427776,
+          12020.157846735034,
+          324.55643561594803,
+          3724.058153927963
+        ],
+        "total_length_nm": 25930.268415534836,
+        "boundary_censored_count": 4,
+        "interior_fragment_count": 7,
+        "boundary_censored_fraction": 0.36363636363636365,
+        "observed_length_statistics": {
+          "count": 11,
+          "mean_nm": 2357.297128684985,
+          "median_nm": 453.25237105402,
+          "sigma_nm": 3535.2022777634133,
+          "q25_nm": 320.49782516117875,
+          "q75_nm": 2858.495142249061,
+          "min_nm": 118.78288369474342,
+          "max_nm": 12020.157846735034
+        },
+        "interior_observed_length_statistics": {
+          "count": 7,
+          "mean_nm": 551.195854363639,
+          "median_nm": 324.55643561594803,
+          "sigma_nm": 600.1581709755226,
+          "q25_nm": 252.01014230694403,
+          "q75_nm": 459.03962302536763,
+          "min_nm": 118.78288369474342,
+          "max_nm": 1992.9321305701585
+        },
+        "boundary_censored_observed_length_statistics": {
+          "count": 4,
+          "mean_nm": 5517.97435874734,
+          "median_nm": 4839.429953677869,
+          "sigma_nm": 4247.33277711272,
+          "q25_nm": 2886.2635356706196,
+          "q75_nm": 7471.140776754591,
+          "min_nm": 372.87968089858975,
+          "max_nm": 12020.157846735034
+        },
+        "full_length_lower_bounds": {
+          "mean_nm": 2357.297128684985,
+          "median_nm": 453.25237105402,
+          "total_nm": 25930.268415534836
+        },
+        "fragments": [
+          {
+            "fragment_id": 1,
+            "component_ids": [
+              1
+            ],
+            "length_nm": 372.87968089858975,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 372.87968089858975,
+            "boundary_censored": true,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 1,
+            "minimum_endpoint_edge_distance_nm": 22.04137308581268,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  89,
+                  2043
+                ],
+                "edge_distance_nm": 22.04137308581268,
+                "near_image_edge": true
+              },
+              {
+                "row_col_px": [
+                  126,
+                  1993
+                ],
+                "edge_distance_nm": 297.55853665847116,
+                "near_image_edge": false
+              }
+            ]
+          },
+          {
+            "fragment_id": 2,
+            "component_ids": [
+              2
+            ],
+            "length_nm": 187.5810699074785,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 187.5810699074785,
+            "boundary_censored": false,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 0,
+            "minimum_endpoint_edge_distance_nm": 424.2964319018941,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  154,
+                  1970
+                ],
+                "edge_distance_nm": 424.2964319018941,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  180,
+                  1952
+                ],
+                "edge_distance_nm": 523.4826107880511,
+                "near_image_edge": false
+              }
+            ]
+          },
+          {
+            "fragment_id": 3,
+            "component_ids": [
+              3
+            ],
+            "length_nm": 118.78288369474342,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 118.78288369474342,
+            "boundary_censored": false,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 0,
+            "minimum_endpoint_edge_distance_nm": 865.1238936181477,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  263,
+                  1890
+                ],
+                "edge_distance_nm": 865.1238936181477,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  279,
+                  1878
+                ],
+                "edge_distance_nm": 931.2480128755857,
+                "near_image_edge": false
+              }
+            ]
+          },
+          {
+            "fragment_id": 4,
+            "component_ids": [
+              4
+            ],
+            "length_nm": 316.43921470640953,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 316.43921470640953,
+            "boundary_censored": false,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 0,
+            "minimum_endpoint_edge_distance_nm": 1052.4755648475555,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  317,
+                  1856
+                ],
+                "edge_distance_nm": 1052.4755648475555,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  360,
+                  1824
+                ],
+                "edge_distance_nm": 1228.8065495340568,
+                "near_image_edge": false
+              }
+            ]
+          },
+          {
+            "fragment_id": 5,
+            "component_ids": [
+              5
+            ],
+            "length_nm": 453.25237105402,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 453.25237105402,
+            "boundary_censored": false,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 0,
+            "minimum_endpoint_edge_distance_nm": 1432.6892505778242,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  414,
+                  1787
+                ],
+                "edge_distance_nm": 1432.6892505778242,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  481,
+                  1753
+                ],
+                "edge_distance_nm": 1620.040921807232,
+                "near_image_edge": false
+              }
+            ]
+          },
+          {
+            "fragment_id": 6,
+            "component_ids": [
+              6
+            ],
+            "length_nm": 464.8268749967152,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 464.8268749967152,
+            "boundary_censored": false,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 0,
+            "minimum_endpoint_edge_distance_nm": 1768.8201901364675,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  547,
+                  1726
+                ],
+                "edge_distance_nm": 1768.8201901364675,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  621,
+                  1701
+                ],
+                "edge_distance_nm": 1906.5787719227967,
+                "near_image_edge": false
+              }
+            ]
+          },
+          {
+            "fragment_id": 7,
+            "component_ids": [
+              7
+            ],
+            "length_nm": 1992.9321305701585,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 1992.9321305701585,
+            "boundary_censored": false,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 0,
+            "minimum_endpoint_edge_distance_nm": 2286.7924576530654,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  762,
+                  1632
+                ],
+                "edge_distance_nm": 2286.7924576530654,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  994,
+                  1384
+                ],
+                "edge_distance_nm": 3653.3575889734516,
+                "near_image_edge": false
+              }
+            ]
+          },
+          {
+            "fragment_id": 8,
+            "component_ids": [
+              8
+            ],
+            "length_nm": 5954.801753427776,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 5954.801753427776,
+            "boundary_censored": true,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 1,
+            "minimum_endpoint_edge_distance_nm": 27.55171635726585,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  848,
+                  5
+                ],
+                "edge_distance_nm": 27.55171635726585,
+                "near_image_edge": true
+              },
+              {
+                "row_col_px": [
+                  949,
+                  1014
+                ],
+                "edge_distance_nm": 5229.3157646090585,
+                "near_image_edge": false
+              }
+            ]
+          },
+          {
+            "fragment_id": 9,
+            "component_ids": [
+              9
+            ],
+            "length_nm": 12020.157846735034,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 12020.157846735034,
+            "boundary_censored": true,
+            "endpoint_count": 3,
+            "boundary_endpoint_count": 2,
+            "minimum_endpoint_edge_distance_nm": 33.06205962871902,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  914,
+                  6
+                ],
+                "edge_distance_nm": 33.06205962871902,
+                "near_image_edge": true
+              },
+              {
+                "row_col_px": [
+                  991,
+                  792
+                ],
+                "edge_distance_nm": 4364.1918709909105,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  2041,
+                  494
+                ],
+                "edge_distance_nm": 33.06205962871902,
+                "near_image_edge": true
+              }
+            ]
+          },
+          {
+            "fragment_id": 10,
+            "component_ids": [
+              10
+            ],
+            "length_nm": 324.55643561594803,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 324.55643561594803,
+            "boundary_censored": false,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 0,
+            "minimum_endpoint_edge_distance_nm": 4771.957273078445,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  989,
+                  866
+                ],
+                "edge_distance_nm": 4771.957273078445,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  996,
+                  922
+                ],
+                "edge_distance_nm": 5080.536496279823,
+                "near_image_edge": false
+              }
+            ]
+          },
+          {
+            "fragment_id": 11,
+            "component_ids": [
+              11
+            ],
+            "length_nm": 3724.058153927963,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 3724.058153927963,
+            "boundary_censored": true,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 1,
+            "minimum_endpoint_edge_distance_nm": 55.1034327145317,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  1150,
+                  1468
+                ],
+                "edge_distance_nm": 3190.4887541713856,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  1269,
+                  2037
+                ],
+                "edge_distance_nm": 55.1034327145317,
+                "near_image_edge": true
+              }
+            ]
+          }
+        ],
+        "bridges": []
+      },
+      "input": {
+        "source": "/home/lev/FAIRmat/microscopy_hackathon/microscopy-hackathon/data/TEM_nxs_files/Os80_IIb_11.nxs",
+        "annotation": "/home/lev/FAIRmat/microscopy_hackathon/microscopy-hackathon/data/TEM_nxs_files/Os80_IIb_11_Basallamina.nxs",
+        "shape_px": [
+          2048,
+          2048
+        ],
+        "dtype": "uint8",
+        "pixel_width_nm": 5.51034327145317,
+        "pixel_height_nm": 5.51034327145317,
+        "annotation_pixels": 63571
+      },
+      "status": "complete",
+      "profiles": {
+        "total": 583,
+        "detected": 553,
+        "accepted": 423,
+        "rejected_detected": 130,
+        "without_width": 30,
+        "accepted_fraction": 0.725557461406518,
+        "accepted_fraction_of_detected": 0.7649186256781193
+      },
+      "statistics": {
+        "accepted": {
+          "count": 423,
+          "mean_nm": 80.04702153638324,
+          "median_nm": 68.68131868131866,
+          "sigma_nm": 40.69709046199425,
+          "q25_nm": 60.43956043956041,
+          "q75_nm": 90.65934065934073,
+          "min_nm": 38.46153846153851,
+          "max_nm": 318.6813186813187
+        },
+        "rejected_detected": {
+          "count": 130,
+          "mean_nm": 45.03381234150462,
+          "median_nm": 41.208791208791126,
+          "sigma_nm": 12.025776644486104,
+          "q25_nm": 32.96703296703299,
+          "q75_nm": 54.94505494505489,
+          "min_nm": 32.967032967032935,
+          "max_nm": 74.17582417582423
+        },
+        "all_detected": {
+          "count": 553,
+          "mean_nm": 71.81606819943167,
+          "median_nm": 63.1868131868132,
+          "sigma_nm": 39.004354924752256,
+          "q25_nm": 52.19780219780216,
+          "q75_nm": 82.41758241758237,
+          "min_nm": 32.967032967032935,
+          "max_nm": 318.6813186813187
+        }
+      },
+      "output": {
+        "csv": "Os80_IIb_11_thickness_tracked.csv",
+        "png": "Os80_IIb_11_thickness_tracked.png"
+      }
+    },
+    "17": {
+      "image_id": 17,
+      "annotation": "/home/lev/FAIRmat/microscopy_hackathon/microscopy-hackathon/data/TEM_nxs_files/Os80_IIb_17_Basallamina.nxs",
+      "counts": {
+        "ok": 207,
+        "search_limit": 28
+      },
+      "annotation_continuity": {
+        "connection_distance_nm": 100.0,
+        "skeleton_pixel_count": 2631,
+        "endpoint_count": 12,
+        "connected_component_count": 6,
+        "fragment_count": 6,
+        "fragment_lengths_nm": [
+          591.546025460661,
+          648.8152793795105,
+          4764.798113129013,
+          976.5537955558835,
+          1049.3094775094896,
+          2417.19631194283
+        ],
+        "total_length_nm": 10448.219002977386,
+        "boundary_censored_count": 0,
+        "interior_fragment_count": 6,
+        "boundary_censored_fraction": 0.0,
+        "observed_length_statistics": {
+          "count": 6,
+          "mean_nm": 1741.3698338295646,
+          "median_nm": 1012.9316365326865,
+          "sigma_nm": 1481.976233644265,
+          "q25_nm": 730.7499084236038,
+          "q75_nm": 2075.224603334495,
+          "min_nm": 591.546025460661,
+          "max_nm": 4764.798113129013
+        },
+        "interior_observed_length_statistics": {
+          "count": 6,
+          "mean_nm": 1741.3698338295646,
+          "median_nm": 1012.9316365326865,
+          "sigma_nm": 1481.976233644265,
+          "q25_nm": 730.7499084236038,
+          "q75_nm": 2075.224603334495,
+          "min_nm": 591.546025460661,
+          "max_nm": 4764.798113129013
+        },
+        "boundary_censored_observed_length_statistics": {
+          "mean_nm": null,
+          "median_nm": null,
+          "sigma_nm": null,
+          "q25_nm": null,
+          "q75_nm": null,
+          "min_nm": null,
+          "max_nm": null,
+          "count": 0
+        },
+        "full_length_lower_bounds": {
+          "mean_nm": 1741.3698338295646,
+          "median_nm": 1012.9316365326865,
+          "total_nm": 10448.219002977386
+        },
+        "fragments": [
+          {
+            "fragment_id": 1,
+            "component_ids": [
+              1
+            ],
+            "length_nm": 591.546025460661,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 591.546025460661,
+            "boundary_censored": false,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 0,
+            "minimum_endpoint_edge_distance_nm": 384.9836489280274,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  114,
+                  937
+                ],
+                "edge_distance_nm": 384.9836489280274,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  258,
+                  868
+                ],
+                "edge_distance_nm": 871.278784416062,
+                "near_image_edge": false
+              }
+            ]
+          },
+          {
+            "fragment_id": 2,
+            "component_ids": [
+              2
+            ],
+            "length_nm": 648.8152793795105,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 648.8152793795105,
+            "boundary_censored": false,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 0,
+            "minimum_endpoint_edge_distance_nm": 1151.573897232082,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  341,
+                  836
+                ],
+                "edge_distance_nm": 1151.573897232082,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  507,
+                  780
+                ],
+                "edge_distance_nm": 1712.1641228641217,
+                "near_image_edge": false
+              }
+            ]
+          },
+          {
+            "fragment_id": 3,
+            "component_ids": [
+              3
+            ],
+            "length_nm": 4764.798113129013,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 4764.798113129013,
+            "boundary_censored": false,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 0,
+            "minimum_endpoint_edge_distance_nm": 675.409910400048,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  438,
+                  1847
+                ],
+                "edge_distance_nm": 675.409910400048,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  1575,
+                  1285
+                ],
+                "edge_distance_nm": 1593.9673885441134,
+                "near_image_edge": false
+              }
+            ]
+          },
+          {
+            "fragment_id": 4,
+            "component_ids": [
+              4
+            ],
+            "length_nm": 976.5537955558835,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 976.5537955558835,
+            "boundary_censored": false,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 0,
+            "minimum_endpoint_edge_distance_nm": 1735.8034697281234,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  710,
+                  684
+                ],
+                "edge_distance_nm": 2309.9018935681643,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  927,
+                  514
+                ],
+                "edge_distance_nm": 1735.8034697281234,
+                "near_image_edge": false
+              }
+            ]
+          },
+          {
+            "fragment_id": 5,
+            "component_ids": [
+              5
+            ],
+            "length_nm": 1049.3094775094896,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 1049.3094775094896,
+            "boundary_censored": false,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 0,
+            "minimum_endpoint_edge_distance_nm": 742.9509014400528,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  968,
+                  469
+                ],
+                "edge_distance_nm": 1583.8362398881127,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  1117,
+                  220
+                ],
+                "edge_distance_nm": 742.9509014400528,
+                "near_image_edge": false
+              }
+            ]
+          },
+          {
+            "fragment_id": 6,
+            "component_ids": [
+              6
+            ],
+            "length_nm": 2417.19631194283,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 2417.19631194283,
+            "boundary_censored": false,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 0,
+            "minimum_endpoint_edge_distance_nm": 1398.0985145280995,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  1435,
+                  414
+                ],
+                "edge_distance_nm": 1398.0985145280995,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  1582,
+                  1041
+                ],
+                "edge_distance_nm": 1570.3280416801117,
+                "near_image_edge": false
+              }
+            ]
+          }
+        ],
+        "bridges": []
+      },
+      "input": {
+        "source": "/home/lev/FAIRmat/microscopy_hackathon/microscopy-hackathon/data/TEM_nxs_files/Os80_IIb_17.nxs",
+        "annotation": "/home/lev/FAIRmat/microscopy_hackathon/microscopy-hackathon/data/TEM_nxs_files/Os80_IIb_17_Basallamina.nxs",
+        "shape_px": [
+          2048,
+          2048
+        ],
+        "dtype": "uint8",
+        "pixel_width_nm": 3.37704955200024,
+        "pixel_height_nm": 3.37704955200024,
+        "annotation_pixels": 45318
+      },
+      "status": "complete",
+      "profiles": {
+        "total": 235,
+        "detected": 235,
+        "accepted": 207,
+        "rejected_detected": 28,
+        "without_width": 0,
+        "accepted_fraction": 0.8808510638297873,
+        "accepted_fraction_of_detected": 0.8808510638297873
+      },
+      "statistics": {
+        "accepted": {
+          "count": 207,
+          "mean_nm": 78.02664324403455,
+          "median_nm": 75.75757575757581,
+          "sigma_nm": 20.62223801993607,
+          "q25_nm": 60.60606060606062,
+          "q75_nm": 90.90909090909093,
+          "min_nm": 48.821548821548845,
+          "max_nm": 122.89562289562292
+        },
+        "rejected_detected": {
+          "count": 28,
+          "mean_nm": 48.701298701298775,
+          "median_nm": 45.454545454545496,
+          "sigma_nm": 7.634698979966321,
+          "q25_nm": 45.454545454545496,
+          "q75_nm": 54.71380471380476,
+          "min_nm": 37.03703703703712,
+          "max_nm": 60.60606060606068
+        },
+        "all_detected": {
+          "count": 235,
+          "mean_nm": 74.53255963894266,
+          "median_nm": 72.3905723905724,
+          "sigma_nm": 21.721119857733846,
+          "q25_nm": 55.5555555555556,
+          "q75_nm": 85.85858585858585,
+          "min_nm": 37.03703703703712,
+          "max_nm": 122.89562289562292
+        }
+      },
+      "output": {
+        "csv": "Os80_IIb_17_thickness_tracked.csv",
+        "png": "Os80_IIb_17_thickness_tracked.png"
+      }
+    },
+    "26": {
+      "image_id": 26,
+      "annotation": "/home/lev/FAIRmat/microscopy_hackathon/microscopy-hackathon/data/TEM_nxs_files/Os80_IIb_26_Basallamina.nxs",
+      "counts": {
+        "image_edge": 2,
+        "ok": 400,
+        "search_limit": 16,
+        "low_support": 2
+      },
+      "annotation_continuity": {
+        "connection_distance_nm": 100.0,
+        "skeleton_pixel_count": 4468,
+        "endpoint_count": 3,
+        "connected_component_count": 1,
+        "fragment_count": 1,
+        "fragment_lengths_nm": [
+          17687.085037739882
+        ],
+        "total_length_nm": 17687.085037739882,
+        "boundary_censored_count": 1,
+        "interior_fragment_count": 0,
+        "boundary_censored_fraction": 1.0,
+        "observed_length_statistics": {
+          "count": 1,
+          "mean_nm": 17687.085037739882,
+          "median_nm": 17687.085037739882,
+          "sigma_nm": 0.0,
+          "q25_nm": 17687.085037739882,
+          "q75_nm": 17687.085037739882,
+          "min_nm": 17687.085037739882,
+          "max_nm": 17687.085037739882
+        },
+        "interior_observed_length_statistics": {
+          "mean_nm": null,
+          "median_nm": null,
+          "sigma_nm": null,
+          "q25_nm": null,
+          "q75_nm": null,
+          "min_nm": null,
+          "max_nm": null,
+          "count": 0
+        },
+        "boundary_censored_observed_length_statistics": {
+          "count": 1,
+          "mean_nm": 17687.085037739882,
+          "median_nm": 17687.085037739882,
+          "sigma_nm": 0.0,
+          "q25_nm": 17687.085037739882,
+          "q75_nm": 17687.085037739882,
+          "min_nm": 17687.085037739882,
+          "max_nm": 17687.085037739882
+        },
+        "full_length_lower_bounds": {
+          "mean_nm": 17687.085037739882,
+          "median_nm": 17687.085037739882,
+          "total_nm": 17687.085037739882
+        },
+        "fragments": [
+          {
+            "fragment_id": 1,
+            "component_ids": [
+              1
+            ],
+            "length_nm": 17687.085037739882,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 17687.085037739882,
+            "boundary_censored": true,
+            "endpoint_count": 3,
+            "boundary_endpoint_count": 2,
+            "minimum_endpoint_edge_distance_nm": 40.52459462400288,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  12,
+                  1833
+                ],
+                "edge_distance_nm": 40.52459462400288,
+                "near_image_edge": true
+              },
+              {
+                "row_col_px": [
+                  21,
+                  433
+                ],
+                "edge_distance_nm": 70.91804059200504,
+                "near_image_edge": true
+              },
+              {
+                "row_col_px": [
+                  71,
+                  998
+                ],
+                "edge_distance_nm": 239.77051819201705,
+                "near_image_edge": false
+              }
+            ]
+          }
+        ],
+        "bridges": []
+      },
+      "input": {
+        "source": "/home/lev/FAIRmat/microscopy_hackathon/microscopy-hackathon/data/TEM_nxs_files/Os80_IIb_26.nxs",
+        "annotation": "/home/lev/FAIRmat/microscopy_hackathon/microscopy-hackathon/data/TEM_nxs_files/Os80_IIb_26_Basallamina.nxs",
+        "shape_px": [
+          2048,
+          2048
+        ],
+        "dtype": "uint8",
+        "pixel_width_nm": 3.37704955200024,
+        "pixel_height_nm": 3.37704955200024,
+        "annotation_pixels": 136871
+      },
+      "status": "complete",
+      "profiles": {
+        "total": 420,
+        "detected": 418,
+        "accepted": 400,
+        "rejected_detected": 18,
+        "without_width": 2,
+        "accepted_fraction": 0.9523809523809523,
+        "accepted_fraction_of_detected": 0.9569377990430622
+      },
+      "statistics": {
+        "accepted": {
+          "count": 400,
+          "mean_nm": 97.90404040404043,
+          "median_nm": 97.64309764309763,
+          "sigma_nm": 18.386888706744482,
+          "q25_nm": 84.17508417508418,
+          "q75_nm": 112.79461279461282,
+          "min_nm": 55.5555555555556,
+          "max_nm": 132.99663299663297
+        },
+        "rejected_detected": {
+          "count": 18,
+          "mean_nm": 43.303404414515576,
+          "median_nm": 42.08754208754215,
+          "sigma_nm": 15.760764531053145,
+          "q25_nm": 34.511784511784555,
+          "q75_nm": 42.08754208754215,
+          "min_nm": 30.30303030303037,
+          "max_nm": 102.69360269360271
+        },
+        "all_detected": {
+          "count": 418,
+          "mean_nm": 95.55281684468288,
+          "median_nm": 95.95959595959602,
+          "sigma_nm": 21.37910383550743,
+          "q25_nm": 82.4915824915825,
+          "q75_nm": 112.79461279461276,
+          "min_nm": 30.30303030303037,
+          "max_nm": 132.99663299663297
+        }
+      },
+      "output": {
+        "csv": "Os80_IIb_26_thickness_tracked.csv",
+        "png": "Os80_IIb_26_thickness_tracked.png"
+      }
+    },
+    "28": {
+      "image_id": 28,
+      "annotation": "/home/lev/FAIRmat/microscopy_hackathon/microscopy-hackathon/data/TEM_nxs_files/Os80_IIb_28_Basallmina.nxs",
+      "counts": {
+        "ok": 655,
+        "search_limit": 72,
+        "low_support": 5,
+        "image_edge": 15
+      },
+      "annotation_continuity": {
+        "connection_distance_nm": 100.0,
+        "skeleton_pixel_count": 4744,
+        "endpoint_count": 8,
+        "connected_component_count": 3,
+        "fragment_count": 3,
+        "fragment_lengths_nm": [
+          13720.404474339202,
+          13779.479648895884,
+          3890.286046783838
+        ],
+        "total_length_nm": 31390.170170018922,
+        "boundary_censored_count": 2,
+        "interior_fragment_count": 1,
+        "boundary_censored_fraction": 0.6666666666666666,
+        "observed_length_statistics": {
+          "count": 3,
+          "mean_nm": 10463.390056672974,
+          "median_nm": 13720.404474339202,
+          "sigma_nm": 4647.9489894416665,
+          "q25_nm": 8805.34526056152,
+          "q75_nm": 13749.942061617543,
+          "min_nm": 3890.286046783838,
+          "max_nm": 13779.479648895884
+        },
+        "interior_observed_length_statistics": {
+          "count": 1,
+          "mean_nm": 3890.286046783838,
+          "median_nm": 3890.286046783838,
+          "sigma_nm": 0.0,
+          "q25_nm": 3890.286046783838,
+          "q75_nm": 3890.286046783838,
+          "min_nm": 3890.286046783838,
+          "max_nm": 3890.286046783838
+        },
+        "boundary_censored_observed_length_statistics": {
+          "count": 2,
+          "mean_nm": 13749.942061617543,
+          "median_nm": 13749.942061617543,
+          "sigma_nm": 29.537587278340652,
+          "q25_nm": 13735.173267978373,
+          "q75_nm": 13764.710855256713,
+          "min_nm": 13720.404474339202,
+          "max_nm": 13779.479648895884
+        },
+        "full_length_lower_bounds": {
+          "mean_nm": 10463.390056672974,
+          "median_nm": 13720.404474339202,
+          "total_nm": 31390.170170018922
+        },
+        "fragments": [
+          {
+            "fragment_id": 1,
+            "component_ids": [
+              1
+            ],
+            "length_nm": 13720.404474339202,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 13720.404474339202,
+            "boundary_censored": true,
+            "endpoint_count": 3,
+            "boundary_endpoint_count": 1,
+            "minimum_endpoint_edge_distance_nm": 49.593089443078526,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  9,
+                  821
+                ],
+                "edge_distance_nm": 49.593089443078526,
+                "near_image_edge": true
+              },
+              {
+                "row_col_px": [
+                  1675,
+                  2023
+                ],
+                "edge_distance_nm": 132.24823851487608,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  1723,
+                  2018
+                ],
+                "edge_distance_nm": 159.79995487214194,
+                "near_image_edge": false
+              }
+            ]
+          },
+          {
+            "fragment_id": 2,
+            "component_ids": [
+              2
+            ],
+            "length_nm": 13779.479648895884,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 13779.479648895884,
+            "boundary_censored": true,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 2,
+            "minimum_endpoint_edge_distance_nm": 60.61377598598487,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  840,
+                  16
+                ],
+                "edge_distance_nm": 88.16549234325072,
+                "near_image_edge": true
+              },
+              {
+                "row_col_px": [
+                  2036,
+                  1682
+                ],
+                "edge_distance_nm": 60.61377598598487,
+                "near_image_edge": true
+              }
+            ]
+          },
+          {
+            "fragment_id": 3,
+            "component_ids": [
+              3
+            ],
+            "length_nm": 3890.286046783838,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 3890.286046783838,
+            "boundary_censored": false,
+            "endpoint_count": 3,
+            "boundary_endpoint_count": 0,
+            "minimum_endpoint_edge_distance_nm": 1019.4135052188365,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  1064,
+                  185
+                ],
+                "edge_distance_nm": 1019.4135052188365,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  1270,
+                  359
+                ],
+                "edge_distance_nm": 1978.213234451688,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  1376,
+                  431
+                ],
+                "edge_distance_nm": 2374.957949996316,
+                "near_image_edge": false
+              }
+            ]
+          }
+        ],
+        "bridges": []
+      },
+      "input": {
+        "source": "/home/lev/FAIRmat/microscopy_hackathon/microscopy-hackathon/data/TEM_nxs_files/Os80_IIb_28.nxs",
+        "annotation": "/home/lev/FAIRmat/microscopy_hackathon/microscopy-hackathon/data/TEM_nxs_files/Os80_IIb_28_Basallmina.nxs",
+        "shape_px": [
+          2048,
+          2048
+        ],
+        "dtype": "uint8",
+        "pixel_width_nm": 5.51034327145317,
+        "pixel_height_nm": 5.51034327145317,
+        "annotation_pixels": 168338
+      },
+      "status": "complete",
+      "profiles": {
+        "total": 747,
+        "detected": 732,
+        "accepted": 655,
+        "rejected_detected": 77,
+        "without_width": 15,
+        "accepted_fraction": 0.8768406961178046,
+        "accepted_fraction_of_detected": 0.894808743169399
+      },
+      "statistics": {
+        "accepted": {
+          "count": 655,
+          "mean_nm": 118.27447361798507,
+          "median_nm": 118.13186813186809,
+          "sigma_nm": 46.28237103912528,
+          "q25_nm": 76.92307692307696,
+          "q75_nm": 159.3406593406593,
+          "min_nm": 38.46153846153851,
+          "max_nm": 222.52747252747258
+        },
+        "rejected_detected": {
+          "count": 77,
+          "mean_nm": 44.09875838447264,
+          "median_nm": 43.956043956043914,
+          "sigma_nm": 18.157992561930946,
+          "q25_nm": 32.967032967032935,
+          "q75_nm": 52.19780219780216,
+          "min_nm": 32.967032967032935,
+          "max_nm": 178.5714285714285
+        },
+        "all_detected": {
+          "count": 732,
+          "mean_nm": 110.47183690626315,
+          "median_nm": 104.39560439560438,
+          "sigma_nm": 49.692051893287775,
+          "q25_nm": 65.93406593406598,
+          "q75_nm": 148.35164835164835,
+          "min_nm": 32.967032967032935,
+          "max_nm": 222.52747252747258
+        }
+      },
+      "output": {
+        "csv": "Os80_IIb_28_thickness_tracked.csv",
+        "png": "Os80_IIb_28_thickness_tracked.png"
+      }
+    },
+    "38": {
+      "image_id": 38,
+      "annotation": "/home/lev/FAIRmat/microscopy_hackathon/microscopy-hackathon/data/TEM_nxs_files/Os80_IIb_38_Basallamina.nxs",
+      "counts": {
+        "ok": 295,
+        "search_limit": 63,
+        "low_support": 3
+      },
+      "annotation_continuity": {
+        "connection_distance_nm": 100.0,
+        "skeleton_pixel_count": 2407,
+        "endpoint_count": 6,
+        "connected_component_count": 3,
+        "fragment_count": 3,
+        "fragment_lengths_nm": [
+          2322.9595508667862,
+          7187.183661767352,
+          5475.95570621114
+        ],
+        "total_length_nm": 14986.098918845277,
+        "boundary_censored_count": 0,
+        "interior_fragment_count": 3,
+        "boundary_censored_fraction": 0.0,
+        "observed_length_statistics": {
+          "count": 3,
+          "mean_nm": 4995.3663062817595,
+          "median_nm": 5475.95570621114,
+          "sigma_nm": 2014.6784158205764,
+          "q25_nm": 3899.457628538963,
+          "q75_nm": 6331.569683989246,
+          "min_nm": 2322.9595508667862,
+          "max_nm": 7187.183661767352
+        },
+        "interior_observed_length_statistics": {
+          "count": 3,
+          "mean_nm": 4995.3663062817595,
+          "median_nm": 5475.95570621114,
+          "sigma_nm": 2014.6784158205764,
+          "q25_nm": 3899.457628538963,
+          "q75_nm": 6331.569683989246,
+          "min_nm": 2322.9595508667862,
+          "max_nm": 7187.183661767352
+        },
+        "boundary_censored_observed_length_statistics": {
+          "mean_nm": null,
+          "median_nm": null,
+          "sigma_nm": null,
+          "q25_nm": null,
+          "q75_nm": null,
+          "min_nm": null,
+          "max_nm": null,
+          "count": 0
+        },
+        "full_length_lower_bounds": {
+          "mean_nm": 4995.3663062817595,
+          "median_nm": 5475.95570621114,
+          "total_nm": 14986.098918845277
+        },
+        "fragments": [
+          {
+            "fragment_id": 1,
+            "component_ids": [
+              1
+            ],
+            "length_nm": 2322.9595508667862,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 2322.9595508667862,
+            "boundary_censored": false,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 0,
+            "minimum_endpoint_edge_distance_nm": 1989.2339209945944,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  361,
+                  1608
+                ],
+                "edge_distance_nm": 1989.2339209945944,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  419,
+                  1280
+                ],
+                "edge_distance_nm": 2308.833830738878,
+                "near_image_edge": false
+              }
+            ]
+          },
+          {
+            "fragment_id": 2,
+            "component_ids": [
+              2
+            ],
+            "length_nm": 7187.183661767352,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 7187.183661767352,
+            "boundary_censored": false,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 0,
+            "minimum_endpoint_edge_distance_nm": 165.3102981435951,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  1120,
+                  653
+                ],
+                "edge_distance_nm": 3598.25415625892,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  2017,
+                  155
+                ],
+                "edge_distance_nm": 165.3102981435951,
+                "near_image_edge": false
+              }
+            ]
+          },
+          {
+            "fragment_id": 3,
+            "component_ids": [
+              3
+            ],
+            "length_nm": 5475.95570621114,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 5475.95570621114,
+            "boundary_censored": false,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 0,
+            "minimum_endpoint_edge_distance_nm": 1967.1925479087818,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  1479,
+                  765
+                ],
+                "edge_distance_nm": 3129.8749781854003,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  1551,
+                  1690
+                ],
+                "edge_distance_nm": 1967.1925479087818,
+                "near_image_edge": false
+              }
+            ]
+          }
+        ],
+        "bridges": []
+      },
+      "input": {
+        "source": "/home/lev/FAIRmat/microscopy_hackathon/microscopy-hackathon/data/TEM_nxs_files/Os80_IIb_38.nxs",
+        "annotation": "/home/lev/FAIRmat/microscopy_hackathon/microscopy-hackathon/data/TEM_nxs_files/Os80_IIb_38_Basallamina.nxs",
+        "shape_px": [
+          2048,
+          2048
+        ],
+        "dtype": "uint8",
+        "pixel_width_nm": 5.51034327145317,
+        "pixel_height_nm": 5.51034327145317,
+        "annotation_pixels": 36682
+      },
+      "status": "complete",
+      "profiles": {
+        "total": 361,
+        "detected": 361,
+        "accepted": 295,
+        "rejected_detected": 66,
+        "without_width": 0,
+        "accepted_fraction": 0.817174515235457,
+        "accepted_fraction_of_detected": 0.817174515235457
+      },
+      "statistics": {
+        "accepted": {
+          "count": 295,
+          "mean_nm": 92.28906686533804,
+          "median_nm": 85.1648351648351,
+          "sigma_nm": 35.074643093131705,
+          "q25_nm": 65.93406593406593,
+          "q75_nm": 111.26373626373626,
+          "min_nm": 38.46153846153851,
+          "max_nm": 159.34065934065939
+        },
+        "rejected_detected": {
+          "count": 66,
+          "mean_nm": 54.403929403929375,
+          "median_nm": 52.19780219780216,
+          "sigma_nm": 17.715502307466625,
+          "q25_nm": 41.20879120879118,
+          "q75_nm": 60.43956043956041,
+          "min_nm": 35.714285714285666,
+          "max_nm": 123.6263736263736
+        },
+        "all_detected": {
+          "count": 361,
+          "mean_nm": 85.36269824358465,
+          "median_nm": 76.92307692307685,
+          "sigma_nm": 35.73685353892313,
+          "q25_nm": 60.43956043956041,
+          "q75_nm": 107.14285714285711,
+          "min_nm": 35.714285714285666,
+          "max_nm": 159.34065934065939
+        }
+      },
+      "output": {
+        "csv": "Os80_IIb_38_thickness_tracked.csv",
+        "png": "Os80_IIb_38_thickness_tracked.png"
+      }
+    },
+    "39": {
+      "image_id": 39,
+      "annotation": "/home/lev/FAIRmat/microscopy_hackathon/microscopy-hackathon/data/TEM_nxs_files/Os80_IIb_39_Basallamina.nxs",
+      "counts": {
+        "image_edge": 15,
+        "ok": 358,
+        "search_limit": 152
+      },
+      "annotation_continuity": {
+        "connection_distance_nm": 100.0,
+        "skeleton_pixel_count": 3721,
+        "endpoint_count": 8,
+        "connected_component_count": 3,
+        "fragment_count": 3,
+        "fragment_lengths_nm": [
+          13778.337430503201,
+          4643.27286550471,
+          4268.41884154938
+        ],
+        "total_length_nm": 22690.029137557292,
+        "boundary_censored_count": 2,
+        "interior_fragment_count": 1,
+        "boundary_censored_fraction": 0.6666666666666666,
+        "observed_length_statistics": {
+          "count": 3,
+          "mean_nm": 7563.343045852431,
+          "median_nm": 4643.27286550471,
+          "sigma_nm": 4397.328377227044,
+          "q25_nm": 4455.845853527046,
+          "q75_nm": 9210.805148003956,
+          "min_nm": 4268.41884154938,
+          "max_nm": 13778.337430503201
+        },
+        "interior_observed_length_statistics": {
+          "count": 1,
+          "mean_nm": 4643.27286550471,
+          "median_nm": 4643.27286550471,
+          "sigma_nm": 0.0,
+          "q25_nm": 4643.27286550471,
+          "q75_nm": 4643.27286550471,
+          "min_nm": 4643.27286550471,
+          "max_nm": 4643.27286550471
+        },
+        "boundary_censored_observed_length_statistics": {
+          "count": 2,
+          "mean_nm": 9023.378136026291,
+          "median_nm": 9023.378136026291,
+          "sigma_nm": 4754.959294476911,
+          "q25_nm": 6645.898488787835,
+          "q75_nm": 11400.857783264746,
+          "min_nm": 4268.41884154938,
+          "max_nm": 13778.337430503201
+        },
+        "full_length_lower_bounds": {
+          "mean_nm": 7563.343045852431,
+          "median_nm": 4643.27286550471,
+          "total_nm": 22690.029137557292
+        },
+        "fragments": [
+          {
+            "fragment_id": 1,
+            "component_ids": [
+              1
+            ],
+            "length_nm": 13778.337430503201,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 13778.337430503201,
+            "boundary_censored": true,
+            "endpoint_count": 4,
+            "boundary_endpoint_count": 2,
+            "minimum_endpoint_edge_distance_nm": 27.55171635726585,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  792,
+                  2042
+                ],
+                "edge_distance_nm": 27.55171635726585,
+                "near_image_edge": true
+              },
+              {
+                "row_col_px": [
+                  853,
+                  1229
+                ],
+                "edge_distance_nm": 4507.460796048693,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  858,
+                  1013
+                ],
+                "edge_distance_nm": 4727.8745269068195,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  1178,
+                  7
+                ],
+                "edge_distance_nm": 38.57240290017219,
+                "near_image_edge": true
+              }
+            ]
+          },
+          {
+            "fragment_id": 2,
+            "component_ids": [
+              2
+            ],
+            "length_nm": 4643.27286550471,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 4643.27286550471,
+            "boundary_censored": false,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 0,
+            "minimum_endpoint_edge_distance_nm": 3317.2266494148084,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  1159,
+                  1382
+                ],
+                "edge_distance_nm": 3664.378275516358,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  1278,
+                  602
+                ],
+                "edge_distance_nm": 3317.2266494148084,
+                "near_image_edge": false
+              }
+            ]
+          },
+          {
+            "fragment_id": 3,
+            "component_ids": [
+              3
+            ],
+            "length_nm": 4268.41884154938,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 4268.41884154938,
+            "boundary_censored": true,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 1,
+            "minimum_endpoint_edge_distance_nm": 60.61377598598487,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  1495,
+                  1207
+                ],
+                "edge_distance_nm": 3041.7094858421497,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  2036,
+                  861
+                ],
+                "edge_distance_nm": 60.61377598598487,
+                "near_image_edge": true
+              }
+            ]
+          }
+        ],
+        "bridges": []
+      },
+      "input": {
+        "source": "/home/lev/FAIRmat/microscopy_hackathon/microscopy-hackathon/data/TEM_nxs_files/Os80_IIb_39.nxs",
+        "annotation": "/home/lev/FAIRmat/microscopy_hackathon/microscopy-hackathon/data/TEM_nxs_files/Os80_IIb_39_Basallamina.nxs",
+        "shape_px": [
+          2048,
+          2048
+        ],
+        "dtype": "uint8",
+        "pixel_width_nm": 5.51034327145317,
+        "pixel_height_nm": 5.51034327145317,
+        "annotation_pixels": 55943
+      },
+      "status": "complete",
+      "profiles": {
+        "total": 525,
+        "detected": 510,
+        "accepted": 358,
+        "rejected_detected": 152,
+        "without_width": 15,
+        "accepted_fraction": 0.6819047619047619,
+        "accepted_fraction_of_detected": 0.7019607843137254
+      },
+      "statistics": {
+        "accepted": {
+          "count": 358,
+          "mean_nm": 105.53134016821168,
+          "median_nm": 98.90109890109886,
+          "sigma_nm": 45.70975190871477,
+          "q25_nm": 76.9230769230769,
+          "q75_nm": 126.37362637362634,
+          "min_nm": 38.46153846153851,
+          "max_nm": 236.2637362637363
+        },
+        "rejected_detected": {
+          "count": 152,
+          "mean_nm": 47.40818392134179,
+          "median_nm": 46.7032967032967,
+          "sigma_nm": 12.504395429541443,
+          "q25_nm": 35.714285714285666,
+          "q75_nm": 60.43956043956041,
+          "min_nm": 32.967032967032935,
+          "max_nm": 71.42857142857139
+        },
+        "all_detected": {
+          "count": 510,
+          "mean_nm": 88.20836026718379,
+          "median_nm": 79.67032967032964,
+          "sigma_nm": 47.11736238657693,
+          "q25_nm": 52.19780219780216,
+          "q75_nm": 115.38461538461542,
+          "min_nm": 32.967032967032935,
+          "max_nm": 236.2637362637363
+        }
+      },
+      "output": {
+        "csv": "Os80_IIb_39_thickness_tracked.csv",
+        "png": "Os80_IIb_39_thickness_tracked.png"
+      }
+    },
+    "44": {
+      "image_id": 44,
+      "annotation": "/home/lev/FAIRmat/microscopy_hackathon/microscopy-hackathon/data/TEM_nxs_files/Os80_IIb_44_Basallamina.nxs",
+      "counts": {
+        "image_edge": 33,
+        "ok": 440,
+        "low_support": 3
+      },
+      "annotation_continuity": {
+        "connection_distance_nm": 100.0,
+        "skeleton_pixel_count": 5062,
+        "endpoint_count": 6,
+        "connected_component_count": 2,
+        "fragment_count": 2,
+        "fragment_lengths_nm": [
+          11426.486907670564,
+          8989.175951807161
+        ],
+        "total_length_nm": 20415.662859477725,
+        "boundary_censored_count": 2,
+        "interior_fragment_count": 0,
+        "boundary_censored_fraction": 1.0,
+        "observed_length_statistics": {
+          "count": 2,
+          "mean_nm": 10207.831429738862,
+          "median_nm": 10207.831429738862,
+          "sigma_nm": 1218.6554779317012,
+          "q25_nm": 9598.503690773012,
+          "q75_nm": 10817.159168704713,
+          "min_nm": 8989.175951807161,
+          "max_nm": 11426.486907670564
+        },
+        "interior_observed_length_statistics": {
+          "mean_nm": null,
+          "median_nm": null,
+          "sigma_nm": null,
+          "q25_nm": null,
+          "q75_nm": null,
+          "min_nm": null,
+          "max_nm": null,
+          "count": 0
+        },
+        "boundary_censored_observed_length_statistics": {
+          "count": 2,
+          "mean_nm": 10207.831429738862,
+          "median_nm": 10207.831429738862,
+          "sigma_nm": 1218.6554779317012,
+          "q25_nm": 9598.503690773012,
+          "q75_nm": 10817.159168704713,
+          "min_nm": 8989.175951807161,
+          "max_nm": 11426.486907670564
+        },
+        "full_length_lower_bounds": {
+          "mean_nm": 10207.831429738862,
+          "median_nm": 10207.831429738862,
+          "total_nm": 20415.662859477725
+        },
+        "fragments": [
+          {
+            "fragment_id": 1,
+            "component_ids": [
+              1
+            ],
+            "length_nm": 11426.486907670564,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 11426.486907670564,
+            "boundary_censored": true,
+            "endpoint_count": 4,
+            "boundary_endpoint_count": 2,
+            "minimum_endpoint_edge_distance_nm": 23.63934686400168,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  453,
+                  13
+                ],
+                "edge_distance_nm": 43.901644176003124,
+                "near_image_edge": true
+              },
+              {
+                "row_col_px": [
+                  982,
+                  1502
+                ],
+                "edge_distance_nm": 1840.4920058401308,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  1474,
+                  1599
+                ],
+                "edge_distance_nm": 1512.9181992961076,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  2040,
+                  1695
+                ],
+                "edge_distance_nm": 23.63934686400168,
+                "near_image_edge": true
+              }
+            ]
+          },
+          {
+            "fragment_id": 2,
+            "component_ids": [
+              2
+            ],
+            "length_nm": 8989.175951807161,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 8989.175951807161,
+            "boundary_censored": true,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 2,
+            "minimum_endpoint_edge_distance_nm": 23.63934686400168,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  2026,
+                  1573
+                ],
+                "edge_distance_nm": 70.91804059200504,
+                "near_image_edge": true
+              },
+              {
+                "row_col_px": [
+                  2040,
+                  407
+                ],
+                "edge_distance_nm": 23.63934686400168,
+                "near_image_edge": true
+              }
+            ]
+          }
+        ],
+        "bridges": []
+      },
+      "input": {
+        "source": "/home/lev/FAIRmat/microscopy_hackathon/microscopy-hackathon/data/TEM_nxs_files/Os80_IIb_44.nxs",
+        "annotation": "/home/lev/FAIRmat/microscopy_hackathon/microscopy-hackathon/data/TEM_nxs_files/Os80_IIb_44_Basallamina.nxs",
+        "shape_px": [
+          2048,
+          2048
+        ],
+        "dtype": "uint8",
+        "pixel_width_nm": 3.37704955200024,
+        "pixel_height_nm": 3.37704955200024,
+        "annotation_pixels": 174224
+      },
+      "status": "complete",
+      "profiles": {
+        "total": 476,
+        "detected": 443,
+        "accepted": 440,
+        "rejected_detected": 3,
+        "without_width": 33,
+        "accepted_fraction": 0.9243697478991597,
+        "accepted_fraction_of_detected": 0.9932279909706546
+      },
+      "statistics": {
+        "accepted": {
+          "count": 440,
+          "mean_nm": 106.88705234159782,
+          "median_nm": 102.69360269360271,
+          "sigma_nm": 31.75146452070025,
+          "q25_nm": 82.4915824915825,
+          "q75_nm": 132.99663299663297,
+          "min_nm": 57.239057239057274,
+          "max_nm": 186.86868686868684
+        },
+        "rejected_detected": {
+          "count": 3,
+          "mean_nm": 111.67227833894502,
+          "median_nm": 117.84511784511784,
+          "sigma_nm": 27.15724721113995,
+          "q25_nm": 96.80134680134682,
+          "q75_nm": 129.62962962962962,
+          "min_nm": 75.75757575757581,
+          "max_nm": 141.4141414141414
+        },
+        "all_detected": {
+          "count": 443,
+          "mean_nm": 106.91945793525932,
+          "median_nm": 102.69360269360271,
+          "sigma_nm": 31.72501764473825,
+          "q25_nm": 82.4915824915825,
+          "q75_nm": 132.99663299663297,
+          "min_nm": 57.239057239057274,
+          "max_nm": 186.86868686868684
+        }
+      },
+      "output": {
+        "csv": "Os80_IIb_44_thickness_tracked.csv",
+        "png": "Os80_IIb_44_thickness_tracked.png"
+      }
+    },
+    "46": {
+      "image_id": 46,
+      "annotation": "/home/lev/FAIRmat/microscopy_hackathon/microscopy-hackathon/data/TEM_nxs_files/Os80_IIb_46_Basallamina.nxs",
+      "counts": {
+        "search_limit": 39,
+        "ok": 195,
+        "low_support": 1,
+        "image_edge": 2
+      },
+      "annotation_continuity": {
+        "connection_distance_nm": 100.0,
+        "skeleton_pixel_count": 2862,
+        "endpoint_count": 9,
+        "connected_component_count": 3,
+        "fragment_count": 3,
+        "fragment_lengths_nm": [
+          3364.738425015064,
+          1148.5603794265667,
+          6617.440674860005
+        ],
+        "total_length_nm": 11130.739479301636,
+        "boundary_censored_count": 2,
+        "interior_fragment_count": 1,
+        "boundary_censored_fraction": 0.6666666666666666,
+        "observed_length_statistics": {
+          "count": 3,
+          "mean_nm": 3710.246493100545,
+          "median_nm": 3364.738425015064,
+          "sigma_nm": 2245.9882442968033,
+          "q25_nm": 2256.6494022208153,
+          "q75_nm": 4991.089549937535,
+          "min_nm": 1148.5603794265667,
+          "max_nm": 6617.440674860005
+        },
+        "interior_observed_length_statistics": {
+          "count": 1,
+          "mean_nm": 3364.738425015064,
+          "median_nm": 3364.738425015064,
+          "sigma_nm": 0.0,
+          "q25_nm": 3364.738425015064,
+          "q75_nm": 3364.738425015064,
+          "min_nm": 3364.738425015064,
+          "max_nm": 3364.738425015064
+        },
+        "boundary_censored_observed_length_statistics": {
+          "count": 2,
+          "mean_nm": 3883.0005271432856,
+          "median_nm": 3883.0005271432856,
+          "sigma_nm": 2734.440147716719,
+          "q25_nm": 2515.7804532849264,
+          "q75_nm": 5250.220601001645,
+          "min_nm": 1148.5603794265667,
+          "max_nm": 6617.440674860005
+        },
+        "full_length_lower_bounds": {
+          "mean_nm": 3710.246493100545,
+          "median_nm": 3364.738425015064,
+          "total_nm": 11130.739479301636
+        },
+        "fragments": [
+          {
+            "fragment_id": 1,
+            "component_ids": [
+              1
+            ],
+            "length_nm": 3364.738425015064,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 3364.738425015064,
+            "boundary_censored": false,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 0,
+            "minimum_endpoint_edge_distance_nm": 736.1968023360523,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  706,
+                  1032
+                ],
+                "edge_distance_nm": 2384.1969837121696,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  1024,
+                  218
+                ],
+                "edge_distance_nm": 736.1968023360523,
+                "near_image_edge": false
+              }
+            ]
+          },
+          {
+            "fragment_id": 2,
+            "component_ids": [
+              2
+            ],
+            "length_nm": 1148.5603794265667,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 1148.5603794265667,
+            "boundary_censored": true,
+            "endpoint_count": 2,
+            "boundary_endpoint_count": 1,
+            "minimum_endpoint_edge_distance_nm": 97.93443700800697,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  813,
+                  1716
+                ],
+                "edge_distance_nm": 1117.8034017120794,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  905,
+                  2018
+                ],
+                "edge_distance_nm": 97.93443700800697,
+                "near_image_edge": true
+              }
+            ]
+          },
+          {
+            "fragment_id": 3,
+            "component_ids": [
+              3
+            ],
+            "length_nm": 6617.440674860005,
+            "bridge_length_nm": 0,
+            "length_with_bridges_nm": 6617.440674860005,
+            "boundary_censored": true,
+            "endpoint_count": 5,
+            "boundary_endpoint_count": 1,
+            "minimum_endpoint_edge_distance_nm": 40.52459462400288,
+            "endpoints": [
+              {
+                "row_col_px": [
+                  1270,
+                  985
+                ],
+                "edge_distance_nm": 2623.9675019041865,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  1307,
+                  784
+                ],
+                "edge_distance_nm": 2499.0166684801775,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  1311,
+                  704
+                ],
+                "edge_distance_nm": 2377.442884608169,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  1378,
+                  451
+                ],
+                "edge_distance_nm": 1523.0493479521083,
+                "near_image_edge": false
+              },
+              {
+                "row_col_px": [
+                  1482,
+                  2035
+                ],
+                "edge_distance_nm": 40.52459462400288,
+                "near_image_edge": true
+              }
+            ]
+          }
+        ],
+        "bridges": []
+      },
+      "input": {
+        "source": "/home/lev/FAIRmat/microscopy_hackathon/microscopy-hackathon/data/TEM_nxs_files/Os80_IIb_46.nxs",
+        "annotation": "/home/lev/FAIRmat/microscopy_hackathon/microscopy-hackathon/data/TEM_nxs_files/Os80_IIb_46_Basallamina.nxs",
+        "shape_px": [
+          2048,
+          2048
+        ],
+        "dtype": "uint8",
+        "pixel_width_nm": 3.37704955200024,
+        "pixel_height_nm": 3.37704955200024,
+        "annotation_pixels": 103547
+      },
+      "status": "complete",
+      "profiles": {
+        "total": 237,
+        "detected": 235,
+        "accepted": 195,
+        "rejected_detected": 40,
+        "without_width": 2,
+        "accepted_fraction": 0.8227848101265823,
+        "accepted_fraction_of_detected": 0.8297872340425532
+      },
+      "statistics": {
+        "accepted": {
+          "count": 195,
+          "mean_nm": 120.21065354398691,
+          "median_nm": 106.06060606060612,
+          "sigma_nm": 45.68895894168969,
+          "q25_nm": 90.9090909090909,
+          "q75_nm": 171.7171717171717,
+          "min_nm": 45.454545454545496,
+          "max_nm": 208.75420875420878
+        },
+        "rejected_detected": {
+          "count": 40,
+          "mean_nm": 53.282828282828326,
+          "median_nm": 55.5555555555556,
+          "sigma_nm": 10.463135645741213,
+          "q25_nm": 52.609427609427655,
+          "q75_nm": 60.60606060606062,
+          "min_nm": 30.30303030303037,
+          "max_nm": 72.39057239057246
+        },
+        "all_detected": {
+          "count": 235,
+          "mean_nm": 108.81868328676843,
+          "median_nm": 102.69360269360271,
+          "sigma_nm": 48.820715749029056,
+          "q25_nm": 64.81481481481487,
+          "q75_nm": 128.78787878787878,
+          "min_nm": 30.30303030303037,
+          "max_nm": 208.75420875420878
+        }
+      },
+      "output": {
+        "csv": "Os80_IIb_46_thickness_tracked.csv",
+        "png": "Os80_IIb_46_thickness_tracked.png"
+      }
+    }
+  },
+  "annotation_continuity": {
+    "connection_distance_nm": 100.0,
+    "fragment_count": 53,
+    "fragment_lengths_nm": [
+      2140.524234734254,
+      3023.8302904501434,
+      3496.5687972359747,
+      12503.939147331312,
+      1992.4586690595709,
+      1113.2094212765824,
+      13724.121224789207,
+      562.6110819705102,
+      2589.158415624077,
+      18584.152162191265,
+      3778.389603420883,
+      27024.696941248883,
+      2063.583435214021,
+      1648.5784024181905,
+      3119.0593825006017,
+      969.1218229676674,
+      3125.256091799257,
+      342.9612336413729,
+      1352.2569331023876,
+      219.64984832913728,
+      336.4953458091502,
+      372.87968089858975,
+      187.5810699074785,
+      118.78288369474342,
+      316.43921470640953,
+      453.25237105402,
+      464.8268749967152,
+      1992.9321305701585,
+      5954.801753427776,
+      12020.157846735034,
+      324.55643561594803,
+      3724.058153927963,
+      591.546025460661,
+      648.8152793795105,
+      4764.798113129013,
+      976.5537955558835,
+      1049.3094775094896,
+      2417.19631194283,
+      17687.085037739882,
+      13720.404474339202,
+      13779.479648895884,
+      3890.286046783838,
+      2322.9595508667862,
+      7187.183661767352,
+      5475.95570621114,
+      13778.337430503201,
+      4643.27286550471,
+      4268.41884154938,
+      11426.486907670564,
+      8989.175951807161,
+      3364.738425015064,
+      1148.5603794265667,
+      6617.440674860005
+    ],
+    "total_length_nm": 258388.8955065674,
+    "boundary_censored_count": 17,
+    "interior_fragment_count": 36,
+    "boundary_censored_fraction": 0.32075471698113206,
+    "observed_length_statistics": {
+      "count": 53,
+      "mean_nm": 4875.262179369196,
+      "median_nm": 2589.158415624077,
+      "sigma_nm": 5767.819338032482,
+      "q25_nm": 969.1218229676674,
+      "q75_nm": 5954.801753427776,
+      "min_nm": 118.78288369474342,
+      "max_nm": 27024.696941248883
+    },
+    "interior_observed_length_statistics": {
+      "count": 36,
+      "mean_nm": 3510.0966424801722,
+      "median_nm": 2028.2577828920898,
+      "sigma_nm": 5348.534641048309,
+      "q25_nm": 584.3122895881233,
+      "q75_nm": 3567.0239987822015,
+      "min_nm": 118.78288369474342,
+      "max_nm": 27024.696941248883
+    },
+    "boundary_censored_observed_length_statistics": {
+      "count": 17,
+      "mean_nm": 7766.200963369483,
+      "median_nm": 6617.440674860005,
+      "sigma_nm": 5552.817327710483,
+      "q25_nm": 3125.256091799257,
+      "q75_nm": 13720.404474339202,
+      "min_nm": 336.4953458091502,
+      "max_nm": 17687.085037739882
+    },
+    "full_length_lower_bounds": {
+      "mean_nm": 4875.262179369196,
+      "median_nm": 2589.158415624077,
+      "total_nm": 258388.8955065674
+    }
+  }
+}

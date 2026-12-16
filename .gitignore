@@ -1,4 +1,3 @@
-results/
 *.nxs
 *.npy
 .venv/
