@@ -1,6 +1,7 @@
 {
   "data_dir": "../../data/TEM_nxs_files",
-  "output_dir": "../../results/thickness",
+  "prediction_dir": "../../results/predictions/unet/final",
+  "output_dir": "../../results/thickness/unet/final",
   "show": false,
   "annotation_continuity": {
     "connection_distance_nm": 100.0

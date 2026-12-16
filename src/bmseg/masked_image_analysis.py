@@ -18,6 +18,7 @@ from skimage.measure import label
 from skimage.morphology import skeletonize
 
 from bmseg.io.nexus import NexusImageDataset
+from bmseg.io.predictions import PredictionImageDataset
 
 CONFIG_PATH = Path(__file__).with_suffix(".json")
 
@@ -959,7 +960,7 @@ def analyze_image(source, annotation, sampling, tracking):
     return measurements
 
 
-def main(config_path=CONFIG_PATH):
+def masked_image_analysis(config_path=CONFIG_PATH):
     config_path = Path(config_path).resolve()
     config = load_config(config_path)
     sampling = SamplingParameters(**config["sampling"])
@@ -968,7 +969,11 @@ def main(config_path=CONFIG_PATH):
     data_dir = (config_path.parent / config["data_dir"]).resolve()
     output_dir = (config_path.parent / config["output_dir"]).resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
-    dataset = NexusImageDataset(data_dir)
+    prediction_dir = config.get("prediction_dir")
+    dataset = (
+        PredictionImageDataset(data_dir, (config_path.parent / prediction_dir).resolve())
+        if prediction_dir else NexusImageDataset(data_dir)
+    )
 
     import matplotlib
 
@@ -1094,4 +1099,4 @@ def main(config_path=CONFIG_PATH):
 
 
 if __name__ == "__main__":
-    main()
+    masked_image_analysis()

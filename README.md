@@ -15,14 +15,15 @@ python -m bmseg.masked_image_analysis
 All run settings are in [`src/bmseg/masked_image_analysis.json`](./src/bmseg/masked_image_analysis.json).
 No command-line parameters are required. The former CLI switches and duplicated
 numeric defaults have been removed. Edit the JSON to select the dataset,
-output directory, display behavior and tuning values. Every annotated image is
-processed automatically, in image-ID order; unannotated source images are skipped.
+output directory, display behavior and tuning values. Every image with a mask
+from the selected annotation source is processed automatically, in image-ID order.
 The obsolete single-image `image_id` setting has been removed.
 
-The supplied configuration uses independent (`any`) polarity, contrast 0.005,
-normal smoothing 10 nm and width penalty 0.15, saving to `results/thickness/`.
-The current dataset contains nine annotated images: 05, 11, 17, 26, 28, 38, 39,
-44 and 46. Source images and annotations are paired by their dictionary IDs.
+The supplied configuration uses raw NeXus Event1 images and the 46 U-Net final
+prediction masks under `results/predictions/unet/final/`, saving the reports to
+`results/thickness/unet/final/` without overwriting manual-annotation reports.
+The current tracking settings are independent (`any`) polarity, contrast 0.0025,
+normal smoothing 8 nm and width penalty 0.25. Images and masks are paired by ID.
 The analysis module is [`src/bmseg/masked_image_analysis.py`](./src/bmseg/masked_image_analysis.py)
 and polarity tests are in [`tests/test_thickness_polarity.py`](./tests/test_thickness_polarity.py).
 The config's `../../data/…` and `../../results/…` paths keep data and results at
@@ -33,7 +34,7 @@ working directory. Image IDs match filenames, not list indices: image 5 means
 
 Configuration groups:
 
-- Top level: `data_dir`, `output_dir`, `show`. Set `show` to `true` to display
+- Top level: `data_dir`, optional `prediction_dir`, `output_dir`, `show`. Set `show` to `true` to display
   the per-image and comparison figures interactively after the batch finishes.
 - `annotation_continuity.connection_distance_nm`: endpoint-to-centerline gap
   threshold in **nm**, currently 100. This controls fragment grouping, not the
@@ -55,7 +56,32 @@ For programmatic use, `load_config()` reads the default file. Construct
 `SamplingParameters(**config['sampling'])` and
 `TrackingParameters(**config['tracking'])` and pass those objects to
 `measure_thickness`. An alternate config can be loaded by calling
-`main(path_to_config)` from Python; no additional CLI is maintained.
+`masked_image_analysis(path_to_config)` from Python; no additional CLI is maintained.
+
+## Predicted masks versus manual annotations
+
+The new [`src/bmseg/io/predictions.py`](./src/bmseg/io/predictions.py) reader exposes
+`images` and `annotations` dictionaries, matching the original dataset interface.
+`PredictionImageDataset` loads only the **raw Event1 images** from the NeXus files;
+it does not read or require the manually annotated Event2 files.
+
+With `prediction_dir` set in the JSON (relative to that JSON file), the analysis
+uses every `*_mask.npy` in that directory. For example,
+`Os80_IIb_05_mask.npy` pairs with raw `Os80_IIb_05.nxs`, not a list position.
+Probability arrays (`*_prob.npy`), PNG masks and overlays are ignored.
+
+A `.npy` mask has no physical metadata, so its axes and nm/pixel calibration are
+copied from its paired raw image. It must already be a binary, registered 2D mask
+on the **same grid and orientation** as the raw image. Shape mismatches and
+nonbinary probability arrays are rejected; there is no resizing, transpose or
+probability thresholding. Boolean masks and binary 0/1 or 0/255 arrays are
+supported. Boolean masks use writable copy-on-write memory mapping for
+skeletonization; saved prediction arrays are never modified.
+
+Remove `prediction_dir` or set it to `null` to return to the original NeXus
+annotations (currently IDs 05, 11, 17, 26, 28, 38, 39, 44 and 46). Select a different
+`output_dir` when changing input modes to keep results separate. The combined
+summary records the actual raw `.nxs` and mask `.npy` paths and configuration.
 
 ## Independent neighboring-region intensities
 
@@ -110,7 +136,7 @@ in the constrained `bright`/`dark` modes.
 from the smoothed strip. The width penalty is dimensionless cost per 100 nm;
 its numerical value is not a physical thickness or a confidence probability.
 
-Penalty **0** preserves the prior tracking objective; the supplied JSON uses **0.15**. Positive values
+Penalty **0** preserves the prior tracking objective; the supplied JSON uses **0.25**. Positive values
 express your preference for nearer competing boundaries. This is a soft
 preference, not a hard width cap or a rule that always picks the narrowest peak.
 Excessive penalties can choose weak/non-edge states near the minimum width:
@@ -120,8 +146,8 @@ those are flagged when support is insufficient or a search bound is reached.
 
 | JSON key | Supplied value | Effect and suggested comparison |
 | --- | --- | --- |
-| `tracking.width_penalty` | 0.15 | Main new control for competing inner/outer pairs. Compare 0, 0.05, 0.1, 0.15, 0.25 before trying larger values. |
-| `tracking.smooth_nm` | 10 | Gaussian sigma **across** the feature. Compare 8 and 15 nm; lower values can preserve close transitions but also reveal texture/noise. |
+| `tracking.width_penalty` | 0.25 | Main new control for competing inner/outer pairs. Compare 0, 0.05, 0.1, 0.15, 0.25 before trying larger values. |
+| `tracking.smooth_nm` | 8 | Gaussian sigma **across** the feature. Compare 8 and 15 nm; lower values can preserve close transitions but also reveal texture/noise. |
 | `tracking.along_nm` | 200 | Gaussian sigma **along** the straightened feature. Compare 100, 200, 300 nm for noise versus lost local variation. |
 | `tracking.continuity_nm` | 15 | Boundary-motion scale per reference 80 nm arc step. Smaller = stronger continuity. Compare 10, 15, 25 nm. Stronger continuity can also lock onto a wrong smooth outer pair. |
 | `tracking.center_tolerance_nm` | 50 | Soft allowance for pair-midpoint offset. Compare 15 and 25 nm when centering is trusted. Cannot distinguish two pairs with the same midpoint. |
@@ -130,7 +156,7 @@ those are flagged when support is insufficient or a search bound is reached.
 | `sampling.average_nm` | 60 | Median-ribbon half-length along the local tangent. Compare 30 and 60 nm near curvature or texture; 0 disables it. |
 
 **Support flags, not a substitute for edge selection:** `tracking.min_contrast` (currently
-0.005, in units of the source 1st–99th percentile intensity range) is applied
+0.0025, in units of the source 1st–99th percentile intensity range) is applied
 *after* tracking. Lowering it does not select different boundaries; it only
 changes which candidate widths enter the histogram. `tracking.min_gradient` (default
 0.0005 normalized intensity/nm) checks gradient support and also sets the floor
@@ -206,7 +232,7 @@ Each successfully analyzed TEM image produces **two files** in `output_dir`:
 
 Two additional files summarize the entire run:
 
-- [`thickness_summary.json`](./results/thickness/thickness_summary.json): input
+- [`thickness_summary.json`](./results/thickness/unet/final/thickness_summary.json): input
   directory, annotated IDs, config snapshot, aggregate status counts, and an
   `images` dictionary keyed by image ID. Each completed image records source and
   annotation paths, dimensions/dtype, calibration, annotated-pixel count, exact
@@ -215,7 +241,7 @@ Two additional files summarize the entire run:
   widths, and all detected widths: count, mean, median, sigma, quartiles and range.
   Missing source partners and per-image data/registration errors are reported
   with explicit statuses so other images can still be processed.
-- [`thickness_comparison.png`](./results/thickness/thickness_comparison.png):
+- [`thickness_comparison.png`](./results/thickness/unet/final/thickness_comparison.png):
   accepted fraction with accepted/attempted counts; median and mean ± sigma;
   annotation fragment counts before/after endpoint-distance joining; and
   per-image observed fragment lengths with boundary-censoring flags and
@@ -373,3 +399,7 @@ reporting, and the per-image/aggregate output-file contract.
 Fragment tests additionally cover inclusive gap thresholds, endpoint-to-interior
 joins, transitive grouping, close interiors without nearby endpoints, branched
 networks, loops, anisotropic lengths/distances, isolated pixels and empty masks.
+
+Prediction-reader tests verify stem/ID pairing, raw Event1-only loading,
+calibration and boolean conversion, ignored probability/PNG files, shape/data
+errors, missing raw partners, and the complete prediction-to-report workflow.

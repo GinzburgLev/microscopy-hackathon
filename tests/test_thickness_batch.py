@@ -148,6 +148,7 @@ def test_batch_processes_all_annotated_ids_and_writes_one_summary(
 ):
     config = analysis.load_config()
     config["data_dir"] = "inputs"
+    config["prediction_dir"] = None
     config["output_dir"] = "outputs"
     config["sampling"]["half_length_nm"] = 10
     config["show"] = False
@@ -171,7 +172,7 @@ def test_batch_processes_all_annotated_ids_and_writes_one_summary(
         return [measurement(6, "low_support")]
 
     monkeypatch.setattr(analysis, "analyze_image", analyze)
-    summary = analysis.main(path)
+    summary = analysis.masked_image_analysis(path)
     assert calls == ["Os80_IIb_05", "Os80_IIb_11"]
     assert summary["analyzed_image_count"] == 2
     assert summary["images"]["17"]["status"] == "missing_source"
@@ -194,6 +195,7 @@ def test_registration_failure_is_reported_without_stopping_other_images(
 ):
     config = analysis.load_config() | {
         "data_dir": "inputs",
+        "prediction_dir": None,
         "output_dir": "outputs",
         "show": False,
     }
@@ -206,7 +208,7 @@ def test_registration_failure_is_reported_without_stopping_other_images(
     )
     monkeypatch.setattr(analysis, "NexusImageDataset", lambda folder: dataset)
     monkeypatch.setattr(analysis, "measure_thickness", lambda *a, **k: (None, [], []))
-    summary = analysis.main(path)
+    summary = analysis.masked_image_analysis(path)
     assert summary["images"]["5"]["status"] == "error"
     assert "registration" in summary["images"]["5"]["error"]
     assert summary["images"]["11"]["status"] == "complete"
