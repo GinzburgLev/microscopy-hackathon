@@ -10,15 +10,15 @@
     "average_nm": 60.0
   },
   "tracking": {
-    "smooth_nm": 15.0,
+    "smooth_nm": 10.0,
     "along_nm": 200.0,
     "min_width_nm": 30.0,
     "max_width_nm": 1000.0,
     "continuity_nm": 15.0,
     "center_tolerance_nm": 50.0,
     "min_gradient": 0.0005,
-    "min_contrast": 0.02,
+    "min_contrast": 0.005,
     "polarity": "any",
-    "width_penalty": 0.25
+    "width_penalty": 0.15
   }
 }
