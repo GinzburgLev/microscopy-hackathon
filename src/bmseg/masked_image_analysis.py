@@ -839,6 +839,53 @@ def plot_image_report(source, annotation, measurements, sampling):
     return fig
 
 
+def plot_width_statistics(ax, records, *, title="Accepted width location and spread"):
+    """Shared panel for the batch report and standalone accepted-width figure."""
+    if not records:
+        ax.text(0.5, 0.5, "No selected images", ha="center", transform=ax.transAxes)
+    x = np.arange(len(records))
+    stats = [
+        r.get("statistics", {}).get("accepted", width_statistics([])) for r in records
+    ]
+
+    def values(key):
+        return np.array([s[key] if s[key] is not None else np.nan for s in stats])
+
+    ax.plot(x, values("median_nm"), "o-", label="Median")
+    ax.errorbar(
+        x,
+        values("mean_nm"),
+        yerr=values("sigma_nm"),
+        fmt="s--",
+        capsize=3,
+        label="Mean ± population σ",
+    )
+    ax.set(title=title, ylabel="Width (nm)", xlabel="TEM image ID")
+    ax.set_xticks(
+        x,
+        [f"{r['image_id']:02d}" for r in records],
+        rotation=90 if len(records) > 16 else 0,
+    )
+    ax.set_xlim(-0.6, max(0.6, len(records) - 0.4))
+    ax.tick_params(axis="x", labelsize=9)
+    ax.grid(axis="y", alpha=0.2)
+    ax.set_axisbelow(True)
+    ax.legend(loc="lower left", bbox_to_anchor=(0, 1.01), ncol=2, frameon=False)
+    ax.set_title(title, y=1.0, pad=40)
+
+
+def plot_width_comparison(images):
+    """Standalone version of panel (b), using the identical accepted statistics."""
+    import matplotlib.pyplot as plt
+
+    records = [r for r in images.values() if "annotation_continuity" in r]
+    fig, ax = plt.subplots(
+        figsize=(max(10, 0.30 * len(records)), 5), layout="constrained"
+    )
+    plot_width_statistics(ax, records)
+    return fig
+
+
 def plot_batch_comparison(images):
     """Compare image-level acceptance and accepted-only width statistics."""
     import matplotlib.pyplot as plt
@@ -866,14 +913,6 @@ def plot_batch_comparison(images):
         return fig
     x = np.arange(len(records))
     labels = [f"{record['image_id']:02d}" for record in records]
-    stats = [
-        record.get("statistics", {}).get("accepted", width_statistics([]))
-        for record in records
-    ]
-
-    def values(key):
-        return np.array([s[key] if s[key] is not None else np.nan for s in stats])
-
     ax = axes[0]
     fractions = [r.get("profiles", {}).get("accepted_fraction") for r in records]
     heights = [100 * f if f is not None else 0 for f in fractions]
@@ -895,18 +934,9 @@ def plot_batch_comparison(images):
         ylim=(0, 105),
     )
 
-    ax = axes[1]
-    ax.plot(x, values("median_nm"), "o-", label="Median")
-    ax.errorbar(
-        x,
-        values("mean_nm"),
-        yerr=values("sigma_nm"),
-        fmt="s--",
-        capsize=3,
-        label="Mean ± population σ",
+    plot_width_statistics(
+        axes[1], records, title="(b) Accepted width location and spread"
     )
-    ax.set(title="(b) Accepted width location and spread", ylabel="Width (nm)")
-    ax.legend(loc="lower left", bbox_to_anchor=(0, 1.01), ncol=2, frameon=False)
 
     ax = axes[2]
     continuity = [r["annotation_continuity"] for r in records]
@@ -999,11 +1029,11 @@ def masked_image_analysis(config_path=CONFIG_PATH):
     import matplotlib.pyplot as plt
 
     images = {}
-    for index, image_id in enumerate(sorted(dataset.annotations), start=1):
+    excluded_ids = set(config.get("excluded_image_ids", []))
+    selected_ids = sorted(set(dataset.annotations) - excluded_ids)
+    for index, image_id in enumerate(selected_ids, start=1):
         annotation = dataset.annotations[image_id]
-        print(
-            f"[{index}/{len(dataset.annotations)}] TEM image {image_id:02d}", flush=True
-        )
+        print(f"[{index}/{len(selected_ids)}] TEM image {image_id:02d}", flush=True)
         record = {
             "image_id": image_id,
             "annotation": str(annotation.path),
@@ -1076,6 +1106,8 @@ def masked_image_analysis(config_path=CONFIG_PATH):
             "data_dir": str(data_dir),
             "source_image_count": len(dataset.images),
             "annotated_image_ids": sorted(dataset.annotations),
+            "selected_image_ids": selected_ids,
+            "excluded_image_ids": sorted(set(dataset.annotations) & excluded_ids),
         },
         config,
         images,
@@ -1084,11 +1116,14 @@ def masked_image_analysis(config_path=CONFIG_PATH):
     summary_path.write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n")
     comparison = plot_batch_comparison(images)
     comparison.savefig(output_dir / "thickness_comparison.png", dpi=180)
+    widths = plot_width_comparison(images)
+    widths.savefig(output_dir / "thickness_width_comparison.png", dpi=180)
     if config["show"]:
         plt.show()
     plt.close(comparison)
+    plt.close(widths)
     print(
-        f"Saved {summary['input']['analyzed_image_count']} image reports, {summary_path.name} and thickness_comparison.png to {output_dir}",
+        f"Saved {summary['input']['analyzed_image_count']} image reports, {summary_path.name}, thickness_comparison.png and thickness_width_comparison.png to {output_dir}",
         flush=True,
     )
     return summary

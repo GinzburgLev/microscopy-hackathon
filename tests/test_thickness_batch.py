@@ -170,11 +170,21 @@ def test_large_comparison_separates_image_groups_and_keeps_labels_readable(image
         for i in range(1, image_count + 1)
     }
     fig = analysis.plot_batch_comparison(images)
+    widths = analysis.plot_width_comparison(images)
     try:
         fig.canvas.draw()
         fig.canvas.draw()  # constrained layout also runs again when saving
         renderer = fig.canvas.get_renderer()
         a, _b, c, d = fig.axes
+        np.testing.assert_array_equal(
+            _b.lines[0].get_ydata(), widths.axes[0].lines[0].get_ydata()
+        )
+        np.testing.assert_array_equal(
+            _b.lines[1].get_ydata(), widths.axes[0].lines[1].get_ydata()
+        )
+        assert [t.get_text() for t in _b.get_xticklabels()] == [
+            t.get_text() for t in widths.axes[0].get_xticklabels()
+        ]
         assert d.get_position().width > 1.8 * a.get_position().width
         assert c.get_position().width == d.get_position().width
         assert not a.texts and not c.texts and not d.texts
@@ -194,6 +204,7 @@ def test_large_comparison_separates_image_groups_and_keeps_labels_readable(image
                 )
     finally:
         plt.close(fig)
+        plt.close(widths)
 
 
 def test_batch_processes_all_annotated_ids_and_writes_one_summary(
@@ -201,6 +212,7 @@ def test_batch_processes_all_annotated_ids_and_writes_one_summary(
 ):
     config = analysis.load_config()
     config["data_dir"] = "inputs"
+    config["excluded_image_ids"] = []
     config["prediction_dir"] = None
     config["output_dir"] = "outputs"
     config["sampling"]["half_length_nm"] = 10
@@ -246,7 +258,8 @@ def test_batch_processes_all_annotated_ids_and_writes_one_summary(
     assert summary["images"]["11"]["statistics"]["accepted"]["mean_nm"] is None
     output = tmp_path / "outputs"
     assert len(list(output.glob("*.csv"))) == 2
-    assert len(list(output.glob("*.png"))) == 3  # two reports + comparison
+    assert len(list(output.glob("*.png"))) == 4  # two reports + both comparisons
+    assert (output / "thickness_width_comparison.png").is_file()
     assert [p.name for p in output.glob("*.json")] == ["thickness_summary.json"]
     assert json.loads((output / "thickness_summary.json").read_text()) == summary
     assert not list(output.glob("*99*"))
@@ -257,6 +270,7 @@ def test_registration_failure_is_reported_without_stopping_other_images(
 ):
     config = analysis.load_config() | {
         "data_dir": "inputs",
+        "excluded_image_ids": [],
         "prediction_dir": None,
         "output_dir": "outputs",
         "show": False,
@@ -275,3 +289,43 @@ def test_registration_failure_is_reported_without_stopping_other_images(
     assert "registration" in summary["images"]["5"]["error"]
     assert summary["images"]["11"]["status"] == "complete"
     assert summary["images"]["11"]["profiles"]["total"] == 0
+
+
+@pytest.mark.parametrize("excluded, selected", [([5, 999], [11]), ([5, 11], [])])
+def test_exclusions_skip_processing_and_reports_but_not_input_inventory(
+    tmp_path,
+    monkeypatch,
+    excluded,
+    selected,
+):
+    config = analysis.load_config() | {
+        "data_dir": "inputs",
+        "prediction_dir": None,
+        "output_dir": "outputs",
+        "show": False,
+        "excluded_image_ids": excluded,
+    }
+    path = tmp_path / "config.json"
+    path.write_text(json.dumps(config))
+    dataset = SimpleNamespace(
+        images={5: image(5), 11: image(11)},
+        annotations={5: object(), 11: image(11, True)},
+    )
+    monkeypatch.setattr(analysis, "NexusImageDataset", lambda folder: dataset)
+    calls = []
+
+    def analyze(source, *args, **kwargs):
+        calls.append(int(source.path.stem.split("_")[-1]))
+        return []
+
+    monkeypatch.setattr(analysis, "analyze_image", analyze)
+    summary = analysis.masked_image_analysis(path)
+    assert calls == selected
+    assert summary["input"]["annotated_image_ids"] == [5, 11]
+    assert summary["input"]["selected_image_ids"] == selected
+    assert summary["input"]["excluded_image_ids"] == sorted(set(excluded) & {5, 11})
+    assert summary["input"]["analyzed_image_count"] == len(selected)
+    assert summary["input"]["failed_or_missing_image_count"] == 0
+    assert list(summary["images"]) == [str(i) for i in selected]
+    assert not list((tmp_path / "outputs").glob("*05*"))
+    assert (tmp_path / "outputs/thickness_width_comparison.png").is_file()

@@ -21,8 +21,12 @@ uv run python -m bmseg.masked_image_analysis
 
 All settings are collected in [`src/bmseg/masked_image_analysis.json`](../src/bmseg/masked_image_analysis.json),
 so no command-line parameters are needed. The JSON file selects the dataset, the output folder, whether
-figures are shown, and the tuning values. All annotated images are processed automatically, in order of
-their image number, while images without an annotation are skipped.
+figures are shown, and the tuning values. Annotated images are processed in image-number order,
+except IDs listed in `excluded_image_ids`; images without an annotation are skipped.
+The supplied exclusion list is `[1, 5, 10, 32, 33, 40, 41]` (overview images).
+Use `[]`, or omit the key, to include every annotated image. Exclusions apply to both
+manual and predicted masks, before thickness/continuity analysis, and to all reports.
+Existing output files for excluded images are not deleted.
 
 The current configuration uses independent (`any`) polarity, a contrast threshold of 0.005, a normal
 smoothing of 10 nm and a width penalty of 0.15, and it saves its results to `results/thickness/`. The
@@ -40,6 +44,10 @@ Configuration groups:
 
 - Top level: `data_dir`, `output_dir`, `show`. Setting `show` to `true` displays
   the per-image and comparison figures interactively after the batch finishes.
+- `excluded_image_ids`: integer image IDs to skip, not zero-based dataset indices.
+  The report's `input` retains the full `annotated_image_ids` inventory and records
+  `selected_image_ids` and the applicable `excluded_image_ids`. Exclusions do not
+  count as failed images.
 - `annotation_continuity.connection_distance_nm`: endpoint-to-centerline gap
   threshold in **nm**, currently 100. This controls fragment grouping, not the
   unrelated width-tracking smoothness parameter `tracking.continuity_nm`.
@@ -209,7 +217,7 @@ Each successfully analyzed TEM image produces **two files** in `output_dir`:
     Profiles without a measurable width cannot be histogrammed and are counted
     separately in the title.
 
-Two additional files summarize the entire run:
+Three additional files summarize the selected images:
 
 - [`thickness_summary.json`](../results/thickness/thickness_summary.json): input
   directory, annotated IDs, config snapshot, aggregate status counts, and an
@@ -227,6 +235,9 @@ Two additional files summarize the entire run:
   the observed median explicitly labeled as a lower bound.
   Panels (c) and (d) now show annotation continuity instead of width dispersion
   and profile counts. Those width/profile statistics remain available in JSON.
+- `thickness_width_comparison.png`: panel (b) as a separate, full-width figure
+  with identical accepted-width median, mean and population sigma values and
+  image order. Panel (b) remains in `thickness_comparison.png` as well.
 
 Definitions:
 

@@ -144,6 +144,8 @@ uv run python -m bmseg.masked_image_analysis
 No command-line options: everything is in `src/bmseg/masked_image_analysis.json` (paths relative to the
 JSON file: `data_dir`, `output_dir = results/thickness`, `show`, plus `sampling`, `tracking` and
 `annotation_continuity` settings).
+`excluded_image_ids` skips integer image IDs before analysis (default overview
+IDs: 1, 5, 10, 32, 33, 40, 41); omit it or use `[]` to disable exclusions.
 
 1. **Centre line:** skeletonises the mask; disconnected paths are handled separately.
 2. **Profiles:** every `sampling.spacing_nm` (40 nm) along the line, samples an intensity profile
@@ -156,7 +158,8 @@ JSON file: `data_dir`, `output_dir = results/thickness`, `show`, plus `sampling`
    `connection_distance_nm` (100 nm), and reports gaps and lengths with and without bridges; fragments
    touching the image edge are flagged as censored.
 5. **Outputs:** per image `Os80_IIb_NN_thickness_tracked.csv` and `.png` (4-panel report), plus
-   `thickness_summary.json` and `thickness_comparison.png` for all images.
+   `thickness_summary.json`, `thickness_comparison.png`, and standalone panel (b)
+   `thickness_width_comparison.png` for selected images.
 
 At the moment, it reads masks from `dataset.annotations`, i.e. the 9 hand-drawn masks. To measure
 the 46 predicted images, it would need an option to read masks from
