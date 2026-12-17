@@ -37,6 +37,8 @@ All results are written to the `results/` folder. A nice place to start looking 
 `results/predictions/unet/final/`, where the `*_overlay.png` pictures show each image with the membrane
 the model found outlined in red.
 
+Our results are stored in a LFS-tracked archive: `unzip results.zip` unpacks them directly into `results/`.
+
 ## Further reading
 
 | If you would like to... | Have a look at |
