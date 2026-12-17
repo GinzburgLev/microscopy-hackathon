@@ -109,6 +109,12 @@ always read the image itself from the original file.
 The same NOMAD upload also contains 7 slices recorded with serial block-face SEM (SBF-SEM), one of them
 hand-drawn. We have not used these yet, but they would be a natural next step.
 
+## References
+
+- NOMAD. (2026, December 7). AI-Powered Basement Membrane Segmentation and Quantification. Humboldt-Universität zu Berlin. https://nomad.physik.hu-berlin.de/projects/NE1mfyAZTMGXYMzBg_bhCQ/
+- Archit, A., Freckmann, L., Nair, S. et al. Segment Anything for Microscopy. Nat Methods 22, 579–591 (2025). https://doi.org/10.1038/s41592-024-02580-4
+- Schneider, J.P., Hegermann, J. & Wrede, C. Volume electron microscopy: analyzing the lung. Histochem Cell Biol 155, 241–260 (2021). https://doi.org/10.1007/s00418-020-01916-3 
+
 ## Team
 
 We are three research software scientists from FAIRmat:
