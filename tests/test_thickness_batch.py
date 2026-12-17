@@ -2,6 +2,7 @@
 
 import json
 from dataclasses import replace
+from itertools import pairwise
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -10,6 +11,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+import pytest
 
 from bmseg import masked_image_analysis as analysis
 
@@ -96,6 +98,11 @@ def test_report_stacks_rejected_on_accepted_in_the_same_bins():
         assert "2/5" in histogram.get_title()
         assert "40.0%" in histogram.get_title()
         assert "without a measurable width" in histogram.get_title()
+        annotation_panel = fig.axes[0]
+        assert not annotation_panel.lines
+        assert annotation_panel.get_legend() is None
+        assert len(annotation_panel.images) == 1
+        assert len(annotation_panel.collections) == 1  # annotation contour only
     finally:
         plt.close(fig)
 
@@ -138,7 +145,53 @@ def test_fragment_plot_separates_censored_points_and_labels_the_median_as_a_boun
         labels = [text.get_text() for text in ax.get_legend().get_texts()]
         assert "Observed median (lower bound)" in labels
         assert any("No near-edge endpoints" in label for label in labels)
-        assert ax.texts[-1].get_text() == "1/2"
+        assert not ax.texts  # counts remain in JSON, not overlapping the data
+    finally:
+        plt.close(fig)
+
+
+@pytest.mark.parametrize("image_count", [9, 46])
+def test_large_comparison_separates_image_groups_and_keeps_labels_readable(image_count):
+    images = {
+        str(i): {
+            "image_id": i,
+            "profiles": {"accepted_fraction": 0.8},
+            "statistics": {"accepted": analysis.width_statistics([100, 120])},
+            "annotation_continuity": {
+                "connection_distance_nm": 100,
+                "connected_component_count": 2,
+                "fragment_count": 2,
+                "fragments": [
+                    {"length_nm": 1000, "boundary_censored": False},
+                    {"length_nm": 3000, "boundary_censored": True},
+                ],
+            },
+        }
+        for i in range(1, image_count + 1)
+    }
+    fig = analysis.plot_batch_comparison(images)
+    try:
+        fig.canvas.draw()
+        fig.canvas.draw()  # constrained layout also runs again when saving
+        renderer = fig.canvas.get_renderer()
+        a, _b, c, d = fig.axes
+        assert d.get_position().width > 1.8 * a.get_position().width
+        assert c.get_position().width == d.get_position().width
+        assert not a.texts and not c.texts and not d.texts
+        assert len(d.patches) == (image_count + 1) // 2  # alternating image bands
+        assert (
+            len(d.collections) == 2 * image_count
+        )  # both censoring groups for every image
+        for ax in fig.axes:
+            ticks = [
+                label.get_window_extent(renderer) for label in ax.get_xticklabels()
+            ]
+            assert all(not left.overlaps(right) for left, right in pairwise(ticks))
+            legend = ax.get_legend()
+            if legend:
+                assert not ax.title.get_window_extent(renderer).overlaps(
+                    legend.get_window_extent(renderer)
+                )
     finally:
         plt.close(fig)
 
@@ -161,7 +214,7 @@ def test_batch_processes_all_annotated_ids_and_writes_one_summary(
     monkeypatch.setattr(analysis, "NexusImageDataset", lambda folder: dataset)
     calls = []
 
-    def analyze(source, annotation, sampling, tracking):
+    def analyze(source, annotation, sampling, tracking, centerlines=None):
         calls.append(source.path.stem)
         if source.path.stem.endswith("05"):
             return [
@@ -174,13 +227,22 @@ def test_batch_processes_all_annotated_ids_and_writes_one_summary(
     monkeypatch.setattr(analysis, "analyze_image", analyze)
     summary = analysis.masked_image_analysis(path)
     assert calls == ["Os80_IIb_05", "Os80_IIb_11"]
-    assert summary["analyzed_image_count"] == 2
+    assert summary["input"]["analyzed_image_count"] == 2
     assert summary["images"]["17"]["status"] == "missing_source"
     for record in summary["images"].values():
         assert record["annotation_continuity"]["fragment_count"] == 1
-        assert record["annotation_continuity"]["fragment_lengths_nm"] == [11.0]
-    assert summary["annotation_continuity"]["fragment_count"] == 3
-    assert summary["annotation_continuity"]["total_length_nm"] == 33
+        assert (
+            record["annotation_continuity"]["observed_length_statistics"]["median_nm"]
+            == 11.0
+        )
+    assert set(summary) == {"input", "config", "images"}
+    for record in summary["images"].values():
+        continuity = record["annotation_continuity"]
+        assert "fragments" not in continuity
+        assert "bridges" not in continuity
+        assert "fragment_lengths_nm" not in continuity
+        assert "original_annotation_continuity" not in record
+        assert "centerline_preprocessing" not in record
     assert summary["images"]["11"]["statistics"]["accepted"]["mean_nm"] is None
     output = tmp_path / "outputs"
     assert len(list(output.glob("*.csv"))) == 2

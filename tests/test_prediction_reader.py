@@ -94,7 +94,7 @@ def test_batch_uses_prediction_reader_and_records_mask_provenance(tmp_path):
     path = tmp_path / "config.json"
     path.write_text(json.dumps(config))
     summary = analysis.masked_image_analysis(path)
-    assert summary["analyzed_image_count"] == 1
+    assert summary["input"]["analyzed_image_count"] == 1
     assert summary["input"]["source_image_count"] == 2
     assert summary["input"]["annotated_image_ids"] == [11]
     record = summary["images"]["11"]
