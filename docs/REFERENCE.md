@@ -1,185 +1,191 @@
-# Basal-lamina segmentation: how the code works and how to run it
+# Technical reference
 
-Challenge 1.12 (Charité / HU Berlin), ML for Microscopy Hackathon 3.
-
-The code lives in the `bmseg` package (`src/bmseg/`). There are two segmentation models with the same
-interface (`fit(images, px_nm, masks)` and `predict(img, px_nm) -> (mask, prob)`), and they share the
-loader, the post-processing and the evaluation:
-
-| File | What it does, in one line |
-| --- | --- |
-| `src/bmseg/io/nexus.py` | The team's loader (was `nexus_image_dataset.py`): reads NeXus files into image, mask, pixel size in nm and metadata |
-| `src/bmseg/segment/classical.py` | Classical model: random-forest pixel classifier on multi-scale and context features (CV F1 0.27) |
-| `src/bmseg/segment/unet.py` | U-Net with a pretrained ResNet18 encoder, same inputs and outputs (CV F1 0.72, the main model) |
-| `src/bmseg/postprocess.py` | Turns a probability map into a clean mask: hysteresis threshold, then keep long, band-shaped pieces |
-| `src/bmseg/evaluate.py` | Metrics (centre-line F1, Dice) and the 3-fold cross-validation, for either model |
-| `scripts/run_cv.py` | Command-line entry point: `--model classical` or `--model unet`, writes `results/cv_<model>.csv` |
-| `scripts/download_data.sh` | Downloads the 18 annotated-pair files from NOMAD |
-| `tests/test_evaluate.py` | Quick checks of the metrics and the folds (`pytest`, 2 s) |
-
-The order in which they depend on each other:
-
-```
-scripts/run_cv.py -> bmseg.evaluate -> bmseg.io.nexus            (load arrays)
-                                    -> bmseg.segment.classical   (features, random forest)
-                                       or bmseg.segment.unet     (U-Net; reuses the classical
-                                                                  preprocessing and context maps)
-                                    -> bmseg.postprocess         (threshold, shape filter)
-```
-
-The models never read files. They only take numpy arrays, so a model can be swapped without touching
-the loader or the evaluation.
+This document collects the technical details: every script option and every function, together with the
+reasons behind the main design choices. It is mainly meant for anyone who would like to change or extend
+the code. For an overview of what to run and why, `docs/GUIDE.md` is the better starting point, and the
+thickness method has its own notes in `docs/THICKNESS.md`.
 
 ---
 
-## 1. How to run it (order and commands)
+## Part 1. The scripts in detail
 
-### Step 1: get the latest code and make a branch
+### C1. `scripts/run_cv.py`
 
-```bash
-git switch main && git pull
-git switch -c feature/unet
-```
-
-Unzip `unet_update.zip` at the repo root. It overwrites `classical.py`, `evaluate.py`, `run_cv.py`,
-`pyproject.toml` and this guide, and adds `src/bmseg/segment/unet.py`.
-
-(First-time setup of the package layout, if your clone does not have `src/bmseg/` yet: move the loader
-with `git mv nexus_image_dataset.py src/bmseg/io/nexus.py`, then copy in the rest of `bmseg_repo/`.)
-
-### Step 2: install the dependencies
-
-The team uses [uv](https://docs.astral.sh/uv/). Install it once (`curl -LsSf https://astral.sh/uv/install.sh | sh`
-on macOS/Linux, or `pip install uv`), then:
+**In short:** this script estimates how well a model works on images it has not seen during training.
 
 ```bash
-uv sync --extra dev --extra unet   # creates .venv, installs everything including PyTorch (CPU is fine)
-git add uv.lock                    # commit the lock file: everyone gets the exact same versions
+uv run python scripts/run_cv.py data/TEM_nxs_files --model unet
 ```
 
-`--extra unet` adds torch, torchvision and segmentation-models-pytorch (about 1 GB of downloads the first
-time). Leave it out if you only run the classical model. The package is installed in editable mode, so
-`import bmseg` works from scripts, notebooks and tests. Prefix every command with `uv run`, or activate the
-environment once with `source .venv/bin/activate`. Add dependencies with `uv add <package>`, not `pip install`.
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `data_dir` | `data/TEM_nxs_files` | folder with the NeXus files |
+| `--model` | `classical` | `classical`, `unet` or `autocontext` (experiment, worse than classical) |
+| `--out` | `results/cv_<model>.csv` | CSV with one row per test image |
+| `--checkpoint-dir` | `checkpoints/<model>` beside the CSV | where the 3 fold models are saved |
 
-### Step 3: put the data in place
+It loads the 9 annotated pairs (`load_annotated`), runs `cross_validate` (section D5), prints one block per
+fold and a summary line, writes the CSV and saves each fold's model. Columns: fold, image, pixel size,
+`f1`, `precision`, `recall`, `dice`, `f1_at_30nm` ... `f1_at_500nm`, and the thresholds chosen.
+You rarely need to call it directly: `predict_from_checkpoints.py` runs it when fold models are missing.
 
-The loader expects the NeXus files in one folder, named as on NOMAD:
+### C2. `scripts/train_final.py`
 
-```
-data/TEM_nxs_files/
-    Os80_IIb_05.nxs               <- raw image (input)
-    Os80_IIb_05_Basallamina.nxs   <- same image + mask in event2 (ground truth)
-    ... the same for 11, 17, 26, 28, 38, 39, 44, 46
-    (28 is spelled Os80_IIb_28_Basallmina.nxs; the loader's pattern *mina.nxs catches both spellings)
-```
-
-Either unzip `tem_annotated_pairs.zip` into that folder, or run `bash scripts/download_data.sh` (it skips
-files that are already there). The other 37 raw images can sit in the same folder; the CV ignores them.
-`.gitignore` keeps `data/` and `results/` out of git.
-
-### Step 4 (optional): check the loader and run the tests
+**In short:** this script trains the U-Net once on all 9 annotated images. While the cross-validation
+tells us how good the method is, this model is the one we use for the actual predictions. Since no unseen
+annotated image is left to test it on, it does not have a test score of its own, and the cross-validation
+score is the best estimate of its quality.
 
 ```bash
-uv run pytest -q tests                    # 3 tests, about 2 s
-uv run python src/bmseg/io/nexus.py       # loader smoke test: writes 5.png and 5a.png
+uv run python scripts/train_final.py data/TEM_nxs_files [--out results/models/unet_final.pt] [--steps 800]
 ```
 
-`5.png` is the 6th raw image in sorted order (a list position, not the image number) and `5a.png` is the
-mask of image 05. If both appear, the data and the loader are fine.
+1. Loads the 9 pairs and prints their pixel sizes.
+2. `UNetModel(UNetParams(steps=...)).fit(images, px, masks)`: same training as in the CV (8 nm grid,
+   3 input channels, random 256 px patches with rotation, flips and contrast jitter, loss printed every
+   100 steps; the loss falls from about 1.05 to about 0.6 and bounces by ±0.1 between prints).
+3. `model.save()` writes the weights and all parameters, including the thresholds `hi=0.5`, `lo=0.3`,
+   `min_len_nm=1000` that all CV folds chose.
 
-### Step 5: run the cross-validation for both models
+In everyday use there is no need to call it directly, because `predict_from_checkpoints.py` trains the
+final model itself when it is missing. It comes in handy for deliberate retraining, for example with more
+steps or under a different output name.
+
+### C3. `scripts/predict_from_checkpoints.py`
+
+**In short:** this script uses the trained models to produce masks for all 46 images, for several model
+sets side by side. If some of the models do not exist yet, it creates them first.
 
 ```bash
-uv run python scripts/run_cv.py data/TEM_nxs_files --model classical   # about 10 min on 4 cores
-uv run python scripts/run_cv.py data/TEM_nxs_files --model unet        # about 45 min on 4 cores
+uv run python scripts/predict_from_checkpoints.py data/TEM_nxs_files                     # U-Net: everything
+uv run python scripts/predict_from_checkpoints.py data/TEM_nxs_files --sets final        # only the final model
+uv run python scripts/predict_from_checkpoints.py data/TEM_nxs_files --model classical   # classical folds + average
+uv run python scripts/predict_from_checkpoints.py data/TEM_nxs_files --checkpoints a.pt b.pt   # any files
 ```
 
-Both use the same folds, the same threshold tuning on a validation image and the same metric, so the
-two CSVs are directly comparable. The U-Net prints its loss every 100 training steps (it should fall from
-about 1.1 to about 0.5), then one block per fold:
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--model` | `unet` | which CV checkpoints and output folder |
+| `--sets` | `folds average final` | which sets to produce |
+| `--checkpoint-dir` | `results/checkpoints/<model>` | fold models |
+| `--final` | `results/models/unet_final.pt` | final model (U-Net only) |
+| `--checkpoints` | none | explicit files instead of the sets; several are averaged; output set `custom` |
+| `--out` | `results/predictions/<model>` | output root |
+| `--images` | all | only these image numbers, e.g. `--images 5 26` |
+| `--no-train` | off | skips training; sets whose models are missing are left out |
 
-```
-fold 1: validation image 46, F1 0.82 with hi=0.5 lo=0.3 min_len_nm=1000
-  test 05 (15.61 nm/px): F1 0.49  P 0.48  R 0.49  Dice 0.48
-  ...
-CV over 9 images: centre-line F1 0.72 (range 0.49-0.93), precision 0.75, recall 0.73, Dice 0.55
-wrote results/cv_unet.csv
-```
+The model sets:
 
-The first U-Net run downloads the ResNet18 ImageNet weights (45 MB) from download.pytorch.org. If that
-fails it warns and trains from scratch, which scores much lower, so check for the warning.
+| Set | Model | Most useful for |
+| --- | --- | --- |
+| `fold_01..03` | each CV fold model alone (trained on 5 images) | comparing folds, as the earlier script did |
+| `average` | the 3 fold models' probability maps averaged, then post-processed once | an ensemble; its `fold_agreement` column flags unreliable images |
+| `final` | the model trained on all 9 images | **the main input for the measurements** |
 
-Tips for the long run: plug in the laptop, start it before a meeting or lunch, and do not run both models
-at the same time. For a quick check that the U-Net code works, train a short model in Python first
-(`UNetModel(UNetParams(steps=20))`, see section 4b), which takes under a minute.
+Steps per run: `train_missing` (CV and/or final training if needed, unless `--no-train`), then
+`collect_sets`, then for each image: one `predict_proba` per model (fold models are reused for the
+average), `finish` (post-process and resize back to the raw size, exactly as `model.predict`), save PNG
+mask and overlay, save `.npy` mask and probability for `average`/`final`/`custom`, and one summary row.
 
-### Step 6: read the results
+Summary columns: `pixel_nm`, `annotated`, `mask_area_um2`, `pieces` (connected parts of the mask),
+`mean_prob_in_mask`, `f1_vs_annotation` and `fold_agreement`. Two of these deserve a short explanation.
+`f1_vs_annotation` is only available for the 9 annotated images, and it tends to look better than it
+really is, because these images were part of the training data; the cross-validation score is the more
+reliable number to report. `fold_agreement` (only in the average set) is the mean overlap (IoU) between
+the 3 fold masks. Because the membrane is so thin, this value is generally low, so it works best for
+ranking images rather than as an absolute measure.
 
-`results/cv_classical.csv` and `results/cv_unet.csv` have one row per test image: the fold, the image
-number, the pixel size, the four scores, and the thresholds chosen for that fold. Section 6 compares them.
-Put both summary lines in the PR description.
+So far we have found it helpful to look more closely at every image with `fold_agreement < 0.35` or a pixel size of 12 nm or more
+(training covers only 3.38, 5.51 and 15.61 nm/px; the 46 images span 2.55 to 25.73 nm/px).
 
-### Step 7: train the final U-Net and segment all 46 images
+A small safety note: loading a `.pkl` checkpoint runs Python code, so it is best to load only files from our own runs.
 
-The CV only measures quality. For the measurements (thickness, gaps), train once on all 9 annotated
-images and predict every raw image (about 15 min of training, a few seconds per image):
+### C4. `scripts/tolerance_curve.py`
 
-```python
-from pathlib import Path
-import numpy as np
-from bmseg.evaluate import load_annotated
-from bmseg.io.nexus import NexusImage
-from bmseg.segment.unet import UNetModel, UNetParams
-
-data = load_annotated("data/TEM_nxs_files")            # {number: (image, px_nm, mask)}
-images, px, masks = zip(*data.values())
-model = UNetModel(UNetParams()).fit(images, px, masks)  # defaults hi=0.5, lo=0.3, min_len_nm=1000,
-model.save("results/unet_all9.pt")                      # the values all three folds chose
-
-out = Path("results/masks"); out.mkdir(parents=True, exist_ok=True)
-for f in sorted(Path("data/TEM_nxs_files").glob("Os80_IIb_??.nxs")):
-    im = NexusImage(str(f))
-    mask, prob = model.predict(im.image, im.pixel_width_nm)
-    np.save(out / f"{f.stem}_mask.npy", mask)
-    np.save(out / f"{f.stem}_prob.npy", prob.astype(np.float16))
-```
-
-Later, reload with `model = UNetModel.load("results/unet_all9.pt")` instead of training again.
-The classical model works the same way with `BMBaseline(Params(hi=0.5, lo=0.4))` from
-`bmseg.segment.classical` (no `save`/`load`; it trains in about 3 minutes).
-
-### Step 8: commit and open a pull request
+**In short:** this script shows whether the lines a model draws lie *on* the membrane or only *near* it.
 
 ```bash
-git add pyproject.toml uv.lock src scripts docs
-git commit -m "Add U-Net segmenter; CV comparison with classical model"
-git push -u origin feature/unet
+uv run python scripts/tolerance_curve.py data/TEM_nxs_files --models unet classical
 ```
 
-Open the PR from the link git prints, paste both CV summary lines into the description, and ask a
-teammate to review it. Do not commit `results/` or the `.pt` model file (they are gitignored).
+Options: `--models` (default `unet classical`), `--checkpoint-root` (default `results/checkpoints`),
+`--tolerances` (default 30 60 120 250 500 nm), `--out` (default `results/tolerance_curve.csv`).
+
+For each model it loads `fold_01..03` and scores each annotated image only with the fold model that did
+not train on it (fold `k` tested `FOLDS[k-1]`), so the numbers are as honest as the CV. It computes
+centre-line F1, precision and recall at each tolerance, writes one CSV row per model × image × tolerance,
+prints the means, and plots the curves (`.png` next to the CSV; matplotlib is a dependency now).
+
+How to read a curve: if it is already high at 30-60 nm and stays fairly flat, the line lies on the
+membrane. If it starts low and climbs steeply, the model found the right region but not the exact
+position. If it is still low at 500 nm, parts of the membrane were missed or extra structures were added.
+
+### C5. `scripts/dataset_to_pictures.py`
+
+Exports every raw image as `data/TEM_source_images/tem_NN.png` and every annotation as
+`tem_NN_annotated.png`. The `_annotated` files are the **black-and-white masks**, not the micrographs with
+the drawing. No arguments; paths are fixed, so run it from the repository root. The output folder is
+git-ignored.
+
+### C6. `scripts/download_data.sh`
+
+Downloads the 9 annotated pairs (18 files) from the NOMAD API into `data/TEM_nxs_files/` and skips files
+that already exist.
+
+### C7. `src/bmseg/masked_image_analysis.py` (thickness and continuity)
+
+**In short:** this module measures how thick the membrane is and how continuous it is, using the raw image, along
+the centre line of a mask. Full reference: `docs/THICKNESS.md`.
+
+```bash
+uv run python -m bmseg.masked_image_analysis
+```
+
+No command-line options: everything is in `src/bmseg/masked_image_analysis.json` (paths relative to the
+JSON file: `data_dir`, `output_dir = results/thickness`, `show`, plus `sampling`, `tracking` and
+`annotation_continuity` settings).
+
+1. **Centre line:** skeletonises the mask; disconnected paths are handled separately.
+2. **Profiles:** every `sampling.spacing_nm` (40 nm) along the line, samples an intensity profile
+   perpendicular to it (±`half_length_nm`), averaged along the tangent.
+3. **Thickness:** finds both membrane boundaries jointly along the whole path by dynamic programming
+   (strong gradients, smooth boundary motion, centred on the line, soft penalty on width). The mask fixes
+   only position and direction, never the width, so the brush width of the annotation does not leak in.
+   Each profile gets a status; only well-supported widths enter the statistics.
+4. **Continuity:** measures the length of each mask fragment, joins fragments whose ends are within
+   `connection_distance_nm` (100 nm), and reports gaps and lengths with and without bridges; fragments
+   touching the image edge are flagged as censored.
+5. **Outputs:** per image `Os80_IIb_NN_thickness_tracked.csv` and `.png` (4-panel report), plus
+   `thickness_summary.json` and `thickness_comparison.png` for all images.
+
+At the moment, it reads masks from `dataset.annotations`, i.e. the 9 hand-drawn masks. To measure
+the 46 predicted images, it would need an option to read masks from
+`results/predictions/unet/final/Os80_IIb_NN_mask.npy` (same size as the raw image, so the rest works
+unchanged). Running it on the 9 annotated images with both the hand-drawn and the predicted masks is also
+the check that the predicted masks give the same thickness.
 
 ---
 
-## 2. The data facts behind the design
+# Part 2. The modules in detail
+
+## D1. The data facts behind the design
 
 These were checked on the 9 annotated images and drive most of the choices below.
 
 | Fact | Consequence |
 | --- | --- |
-| Three magnifications: 15.61 nm/px (05), 5.51 nm/px (11, 28, 38, 39), 3.38 nm/px (17, 26, 44, 46) | Every size is set in nm and converted per image. Folds mix magnifications |
+| The 9 annotated images have three magnifications: 15.61 nm/px (05), 5.51 nm/px (11, 28, 38, 39), 3.38 nm/px (17, 26, 44, 46). All 46 images span nine: 2.55 to 25.73 nm/px | Every size is set in nm and converted per image. Folds mix magnifications. Images far from the training sizes (12 nm/px and coarser) need checking |
 | Raw and annotated images line up pixel for pixel. The mean difference outside the mask is about 1 grey level | The raw image is the input and the annotated file gives only the mask |
-| The annotation was burnt into the annotated image: texture inside the mask is altered | Never train on `event1` of the `_Basallamina` file |
-| At full resolution the basal lamina is a smooth, medium-grey band between two dark cell membranes, often lighter than the cytoplasm | A "dark line" filter fails (tested: F1 0.06). Texture and context must be learned |
+| The annotation was burnt into the annotated image, so the texture inside the mask is altered | We train on the original image instead of `event1` of the `_Basallamina` file |
+| At full resolution the basal lamina is a smooth, medium-grey band between two dark cell membranes, often lighter than the cytoplasm | A "dark line" filter does not work here (tested: F1 0.06), so the models need to learn texture and context |
 | The membrane covers only 1 to 4 % of each image | Balanced sampling and class weights |
 | The masks were drawn with brushes 10 to 27 px wide | Main metric: centre-line F1 with a tolerance, not pixel Dice |
 
 ---
 
-## 3. `src/bmseg/io/nexus.py` (the loader, formerly `nexus_image_dataset.py`), in detail
+## D2. `src/bmseg/io/nexus.py` (the loader, formerly `nexus_image_dataset.py`), in detail
 
-**In general:** it opens one NeXus file, returns the image (or mask) as a numpy array, converts the axis
+**In short:** it opens one NeXus file, returns the image (or mask) as a numpy array, converts the axis
 coordinates to nanometres, derives the pixel size, and collects the metadata. A dataset class loads a
 whole folder.
 
@@ -222,23 +228,22 @@ the instrument and processing metadata. Returns `{}` if the group does not exist
 
 ### `class NexusImageDataset`
 
-`NexusImageDataset(data_dir)` loads a whole folder.
+`NexusImageDataset(data_dir="data/TEM_nxs_files")` loads a whole folder.
 
 - Raises `FileNotFoundError` if the folder does not exist.
-- `images`: a list of `NexusImage(event=1)` for every file named `Os80_IIb_??.nxs` (raw images only,
-  sorted by name). It is a list, so `images[5]` means "6th file", not "image 05".
+- `images`: a dict `{image number: NexusImage(event=1)}` for every file named `Os80_IIb_??.nxs` (raw
+  images only). `images[5]` is image 05.
 - `annotations`: a dict `{image number: NexusImage(event=2)}` for every file matching
   `Os80_IIb_??_*mina.nxs`. The number comes from the file name (`Os80_IIb_05_...` gives 5).
 
-### `__main__` block (loader)
-
-Loads `data/TEM_nxs_files` and saves `5.png` and `5a.png` as a smoke test.
+`save_png(path)` on any `NexusImage` writes it via `bmseg.io.utils.numpy_to_png`. For a PNG export of the
+whole folder use `scripts/dataset_to_pictures.py` (section C5).
 
 ---
 
-## 4. `src/bmseg/segment/classical.py` and `src/bmseg/postprocess.py` (the model), in detail
+## D3. `src/bmseg/segment/classical.py` and `src/bmseg/postprocess.py` (the model), in detail
 
-**In general:** an ilastik-style pixel classifier.
+**In short:** this is a pixel classifier in the style of ilastik.
 
 1. Bring every image to a common 8 nm pixel grid and normalise its contrast.
 2. Compute 30 filter responses per pixel at physical scales from 16 to 512 nm, plus 2 anatomical-context
@@ -252,7 +257,7 @@ Loads `data/TEM_nxs_files` and saves `5.png` and `5a.png` as a smoke test.
 
 | Field | Default | Meaning and reason |
 | --- | --- | --- |
-| `work_px_nm` | 8.0 | Working pixel size. Images finer than 8 nm are downsampled; coarser ones (15.6 nm) are left as they are, never upsampled. This makes features comparable across magnifications and makes the 3.38 nm images about 5 times faster to process |
+| `work_px_nm` | 8.0 | Working pixel size. Images finer than 8 nm are downsampled; coarser ones (15.6 nm) are left as they are rather than upsampled. This makes features comparable across magnifications and makes the 3.38 nm images about 5 times faster to process |
 | `clahe_tile_nm` | 2000 | Window for local contrast equalisation (CLAHE), in nm. Mean brightness varies from 114 to 165 between images |
 | `feature_sigmas_nm` | 16 to 512 | Filter scales: 16 to 64 nm see the membrane edges and its band (about 50 to 150 nm wide), and 128 to 512 nm see the surrounding tissue |
 | `n_trees`, `max_depth` | 100, 16 | Random-forest size: enough to be stable, small enough to train in about a minute |
@@ -267,7 +272,7 @@ Loads `data/TEM_nxs_files` and saves `5.png` and `5a.png` as a smoke test.
 | `context_sigma_nm` | 250 | Smoothing used to find air space and dark bodies |
 | `context_clip_nm` | 3000 | Distances are capped at 3 µm: beyond that they carry no information |
 | `neg_ring_fraction`, `neg_ring_nm` | 0.4, (100, 500) | 40 % of the "not membrane" training pixels are drawn from a 100 to 500 nm ring around the membrane, where the look-alikes are. Raised CV precision from 0.18 to 0.21 |
-| `neg_tissue_only` | False | `True` would drop air from the negatives. Tested: F1 fell to 0.16, because the model then marks air |
+| `neg_tissue_only` | False | `True` would leave air out of the negative examples. When we tried this, F1 dropped to 0.16, because the model then started to mark air |
 
 ### `_prepare(img, px_nm, p)`
 
@@ -344,9 +349,9 @@ measures how wide the annotation brush was.
 
 ---
 
-## 4b. `src/bmseg/segment/unet.py` (the U-Net), in detail
+## D4. `src/bmseg/segment/unet.py` (the U-Net), in detail
 
-**In general:** a U-Net with an ImageNet-pretrained ResNet18 encoder. It reuses the classical model's
+**In short:** this is a U-Net with a ResNet18 encoder pretrained on ImageNet. It reuses the classical model's
 preprocessing (8 nm grid, CLAHE, context maps) and post-processing, and has the same `fit` / `predict`
 interface, so `scripts/run_cv.py --model unet` scores it with the same folds and metric.
 
@@ -398,26 +403,24 @@ crashing.
   mask and probability on the **original image grid**.
 - `save(path)` / `UNetModel.load(path)`: store and reload a trained model with its parameters.
 
-### Training a final model and segmenting all 46 images (example)
+### Using a trained U-Net from Python
+
+`scripts/train_final.py` and `scripts/predict_from_checkpoints.py` do this for you. By hand:
 
 ```python
-from bmseg.evaluate import load_annotated
 from bmseg.io.nexus import NexusImageDataset
-from bmseg.segment.unet import UNetModel, UNetParams
+from bmseg.segment.unet import UNetModel
 
-data = load_annotated("data/TEM_nxs_files")
-model = UNetModel(UNetParams(hi=0.5, lo=0.3, min_len_nm=1000)).fit(*zip(*data.values()))
-model.save("results/unet_all9.pt")
-
-for im in NexusImageDataset("data/TEM_nxs_files").images:      # all 46 raw images
-    mask, prob = model.predict(im.image, im.pixel_width_nm)
+model = UNetModel.load("results/models/unet_final.pt")
+for n, im in NexusImageDataset("data/TEM_nxs_files").images.items():   # all 46 raw images
+    mask, prob = model.predict(im.image, im.pixel_width_nm)            # both at the raw image size
 ```
 
 ---
 
-## 5. `src/bmseg/evaluate.py` and `scripts/run_cv.py` (the evaluation), in detail
+## D5. `src/bmseg/evaluate.py` (the evaluation), in detail
 
-**In general:** it answers "how well does the baseline work on images it has never seen?" It splits the
+**In short:** this module answers the question "how well does a model work on images it has not seen?" It splits the
 9 annotated images into 3 folds, trains on 2 folds, tunes on a validation image, tests on the third,
 repeats three times, and writes one result row per image.
 
@@ -427,27 +430,39 @@ repeats three times, and writes one result row per image.
   never split between training and test, because its patches are strongly correlated) and **mixed by
   magnification** (each fold has images of different pixel sizes, so each test checks transfer across
   magnifications).
+- `TOLERANCES_NM = (30, 60, 120, 250, 500)`: the extra centre-line tolerances reported in every CV row
+  (`f1_at_30nm` ... `f1_at_500nm`); 60 nm stays the main metric.
 - `TUNE_GRID`: the post-processing values tried on the validation image: `hi` in {0.5, 0.6, 0.75},
   `lo` in {0.3, 0.4} and `min_len_nm` in {1000, 3000}.
 
 ### `make_folds(pixel_sizes, k=3)`
 
 Builds the same kind of split automatically for any set of images. It sorts them by pixel size and deals
-them round-robin into `k` folds. Use it when more annotated images arrive. `FOLDS` stays the reference
+them round-robin into `k` folds. It will be useful once more annotated images become available. `FOLDS` stays the reference
 split for the current 9.
 
 ### `load_annotated(data_dir)`
 
 1. Loads the folder with `NexusImageDataset`.
 2. Maps each raw image to its number, taken from the file name.
-3. For each annotation, takes the **raw** image as input (never the annotated copy), its
+3. For each annotation, takes the **raw** image as input rather than the annotated copy, its
    `pixel_width_nm`, and the mask.
 4. Checks that image and mask have the same shape, and warns if a raw image is missing.
 5. Returns `{number: (image, pixel size in nm, mask)}`.
 
+### `tolerance_scores(mask, gt, px, tolerances=TOLERANCES_NM)`
+
+Centre-line F1 at each tolerance, as `{"f1_at_30nm": ..., ...}`.
+
 ### `_score(mask, gt, px)`
 
-Returns a dict with the F1, precision, recall and Dice for one image.
+Returns a dict with the F1, precision, recall and Dice for one image, plus `tolerance_scores`.
+
+### `save_checkpoint(model, checkpoint_dir, fold)`
+
+Saves a fold's fitted model as `fold_0K.pt` (models with a `save` method: the U-Net) or `fold_0K.pkl`
+(pickled: the classical models). It writes to a temporary file first, so that an interrupted run does not leave a half-written
+checkpoint.
 
 ### `_tune(model, val, params)`
 
@@ -455,7 +470,7 @@ Computes the probability map of the validation image once, then tries every comb
 (skipping ones where `lo >= hi`). It keeps the combination with the best centre-line F1 and returns it.
 Cheap, because the forest runs only once.
 
-### `cross_validate(data, params, folds, tune=True, verbose=True, model_cls=BMBaseline)`
+### `cross_validate(data, params, folds, tune=True, verbose=True, model_cls=BMBaseline, checkpoint_dir=None)`
 
 `model_cls` is any class with `fit`, `predict_proba` and `predict`: `BMBaseline`, `AutoContextBaseline`
 or `UNetModel`. If the class sets `refit_after_tuning = False` (the U-Net), step 3 below is skipped and
@@ -467,53 +482,17 @@ For each fold `k`:
 2. If `tune` is set, it holds out the **last training image** as validation, fits a model on the other
    5, and tunes the thresholds on the validation image with `_tune`.
 3. Refits the model on **all 6** training images with the tuned thresholds.
-4. Predicts and scores each test image **once**, and stores a row: fold, image, pixel size, scores,
+4. If `checkpoint_dir` is set, saves the model with `save_checkpoint`.
+5. Predicts and scores each test image **once**, and stores a row: fold, image, pixel size, scores,
    thresholds.
 
-The test images never influence any choice, so the scores are honest. Returns the list of rows.
+Since the test images do not influence any of the choices, the scores are a fair estimate. Returns the list of rows.
 
 ### `summarise(rows)`
 
 Mean F1, precision, recall and Dice over all images, plus the minimum and maximum F1 and the number of
 images.
 
-### `scripts/run_cv.py`
-
-Takes the data folder from the command line (default `data/TEM_nxs_files`), runs `cross_validate`,
-prints the summary, and writes `results/cv_<model>.csv`. `--model` takes `classical` (default),
-`autocontext` (experiment, worse) or `unet` (about 45 min on 4 cores). `--out` sets another CSV path.
+The command-line wrapper is `scripts/run_cv.py` (section C1).
 
 ---
-
-## 6. Current result and what it means
-
-Both models, same 3-fold CV, same metric (centre-line F1 at 60 nm tolerance). Thresholds are tuned on the
-validation image inside each fold, never on the test images. Full rows: `results/cv_classical.csv` and
-`results/cv_unet.csv`.
-
-| Test image (nm/px) | Fold | Classical v3 F1 | U-Net F1 | U-Net P | U-Net R |
-| --- | --- | --- | --- | --- | --- |
-| 05 (15.61) | 1 | 0.14 | 0.49 | 0.48 | 0.49 |
-| 11 (5.51) | 1 | 0.23 | 0.70 | 0.81 | 0.62 |
-| 17 (3.38) | 1 | 0.18 | 0.71 | 0.62 | 0.83 |
-| 28 (5.51) | 2 | 0.35 | 0.52 | 0.79 | 0.38 |
-| 26 (3.38) | 2 | 0.45 | 0.93 | 1.00 | 0.87 |
-| 44 (3.38) | 2 | 0.39 | 0.92 | 0.96 | 0.89 |
-| 38 (5.51) | 3 | 0.20 | 0.70 | 0.59 | 0.87 |
-| 39 (5.51) | 3 | 0.12 | 0.78 | 0.78 | 0.78 |
-| 46 (3.38) | 3 | 0.26 | 0.77 | 0.70 | 0.85 |
-| **Mean** | | **0.27** (P 0.21, R 0.48) | **0.72** | **0.75** | **0.73** |
-
-(The classical per-image column is the v2 run; v3 changes the mean from 0.26 to 0.27.)
-
-- The U-Net wins on every image, and the gain is mostly precision (0.21 to 0.75). It sees the long-range
-  shape that separates the membrane from other grey, band-like tissue, which a pixel classifier cannot.
-- Pixel Dice is 0.55. That is lower than F1 because the masks were drawn with a 10 to 27 px brush, so the
-  exact band width in the mask is partly brush, not biology. Measure thickness from the image profile
-  across the predicted centre line, not from the mask width.
-- Weakest cases: image 05 (only image at 15.6 nm/px, nothing similar in training) and image 28 (recall
-  0.38; check visually whether the misses are faint membrane or annotation gaps).
-- Training takes about 14 minutes per fold on 4 CPU cores (800 steps, batch 8, 256 px patches);
-  the whole CV takes about 45 minutes.
-- Part of the remaining false positives may be real membrane that was not annotated. Ask the Charité
-  contact whether each mask marks every basal lamina in its image.
