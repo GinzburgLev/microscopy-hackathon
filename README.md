@@ -1,6 +1,6 @@
 # Finding and measuring the basement membrane in lung TEM images
 
-This repository contains our work on challenge 1.12 of the [**ML for Microscopy Hackathon 3**](https://kaliningroup.github.io/mic_hackathon_3/)
+This repository contains our work on challenge 1.11 of the [**ML for Microscopy Hackathon 3**](https://kaliningroup.github.io/mic_hackathon_3/)
 (HU Berlin, December 2026), based on electron-microscopy data kindly provided by the Charité.
 
 Try the live demo: [🤗 kmoral/lamina](https://huggingface.co/spaces/kmoral/lamina)
