@@ -1,7 +1,9 @@
 # Finding and measuring the basement membrane in lung TEM images
 
-This repository contains our work on challenge 1.12 of the **ML for Microscopy Hackathon 3**
+This repository contains our work on challenge 1.12 of the [**ML for Microscopy Hackathon 3**](https://kaliningroup.github.io/mic_hackathon_3/)
 (HU Berlin, December 2026), based on electron-microscopy data kindly provided by the Charité.
+
+Try the live demo: [🤗 kmoral/lamina](https://huggingface.co/spaces/kmoral/lamina)
 
 ## What this project is about
 
@@ -119,6 +121,6 @@ hand-drawn. We have not used these yet, but they would be a natural next step.
 
 We are three research software scientists from FAIRmat:
 
-- Ksenia Briling, PhD
-- Lev Ginzburg, PhD
-- Keila Moral, PhD
+- [Ksenia Briling](https://www.linkedin.com/in/ksenia-briling-2939b2373/), PhD [@briling](https://github.com/briling)
+- [Lev Ginzburg](https://www.linkedin.com/in/lev-ginzburg-b2744522a/), PhD [@GinzburgLev](https://github.com/GinzburgLev)
+- [Keila Moral](https://www.linkedin.com/in/kmoralfig/), PhD [@keila-moral](https://github.com/keila-moral)
