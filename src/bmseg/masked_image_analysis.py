@@ -15,9 +15,10 @@ import numpy as np
 from scipy import ndimage
 from scipy.spatial import KDTree
 from skimage.measure import label
-from skimage.morphology import skeletonize
 
+from bmseg.centerlines import CenterlineParameters, prepare_centerlines
 from bmseg.io.nexus import NexusImageDataset
+from bmseg.io.predictions import PredictionImageDataset
 
 CONFIG_PATH = Path(__file__).with_suffix(".json")
 
@@ -203,6 +204,7 @@ def measure_thickness(
     pixel_height_nm,
     sampling: SamplingParameters,
     tracking: TrackingParameters,
+    centerlines=None,
 ):
     """Skeletonize, sample source profiles, and jointly track both boundaries.
 
@@ -225,20 +227,10 @@ def measure_thickness(
     if high <= low:
         raise ValueError("Image has no usable intensity contrast.")
     normalized = (image - low) / (high - low)
-    skeleton = skeletonize(mask)
-    neighbors = ndimage.convolve(skeleton.astype(int), np.ones((3, 3), int)) - skeleton
-    junctions = skeleton & (neighbors > 2)
-    if junctions.any():
-        distance = np.asarray(
-            ndimage.distance_transform_edt(
-                ~junctions, sampling=(pixel_height_nm, pixel_width_nm)
-            )
-        )
-        paths_mask = skeleton & (distance > sampling.tangent_radius_nm)
-    else:
-        paths_mask = skeleton.copy()
-    labels = np.asarray(label(paths_mask, connectivity=2))
-    count = int(labels.max())
+    centerlines = centerlines or prepare_centerlines(
+        mask, pixel_width_nm=pixel_width_nm, pixel_height_nm=pixel_height_nm
+    )
+    skeleton = centerlines.skeleton
     step_nm = min(pixel_width_nm, pixel_height_nm) / 2
     offsets = np.linspace(
         -sampling.half_length_nm,
@@ -253,29 +245,9 @@ def measure_thickness(
     )
     pixel_sizes = np.array([pixel_height_nm, pixel_width_nm])
     measurements, examples = [], []
-    for feature_id in range(1, count + 1):
-        points = set(map(tuple, np.argwhere(labels == feature_id)))
-        if len(points) < 3:
+    for feature_id, physical in enumerate(centerlines.physical_paths, start=1):
+        if len(physical) < 3:
             continue
-
-        def adjacent(p, points=points):
-            return [
-                (p[0] + dy, p[1] + dx)
-                for dy in (-1, 0, 1)
-                for dx in (-1, 0, 1)
-                if (dy or dx) and (p[0] + dy, p[1] + dx) in points
-            ]
-
-        ends = sorted(p for p in points if len(adjacent(p)) == 1)
-        start = ends[0] if ends else min(points)
-        ordered, visited = [], set()
-        current = start
-        while current is not None:
-            ordered.append(current)
-            visited.add(current)
-            remaining = [p for p in adjacent(current) if p not in visited]
-            current = min(remaining) if remaining else None
-        physical = np.array(ordered, dtype=float) * pixel_sizes
         arc = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(physical, axis=0), axis=1))]
         pending = []
         previous_normal = None
@@ -371,44 +343,36 @@ def width_statistics(widths):
 
 
 def measure_annotation_fragments(
-    mask, *, pixel_width_nm, pixel_height_nm, connection_distance_nm
+    mask, *, pixel_width_nm, pixel_height_nm, connection_distance_nm, centerlines=None
 ):
-    """Measure the full annotation skeleton, independent of thickness sampling.
+    """Measure the shared processed graph, independent of thickness sampling.
 
     Join disconnected components only when an endpoint of either lies within
-    the threshold of any pixel in the other. Joining is transitive. Length is
-    the sum of unique physical pixel-graph edges, including branches and loops.
+    the threshold of any retained skeleton pixel in the other. Joining uses
+    unsmoothed positions so smoothing cannot change fragment membership.
+    Joining is transitive. Length sums processed physical graph edges.
     Diagonal shortcuts beside an orthogonal connection are omitted. Gaps do not
     contribute to observed length; a minimum spanning set of virtual bridges is
     reported separately for an optional gap-inclusive length.
     """
-    skeleton = skeletonize(np.asarray(mask, dtype=bool))
+    centerlines = centerlines or prepare_centerlines(
+        mask, pixel_width_nm=pixel_width_nm, pixel_height_nm=pixel_height_nm
+    )
+    skeleton = centerlines.skeleton
     labels = np.asarray(label(skeleton, connectivity=2))
     component_count = int(labels.max())
     points = np.argwhere(skeleton)
     point_labels = labels[tuple(points.T)]
     degree = np.zeros(skeleton.shape, dtype=np.uint8)
+    for point, neighbors in centerlines.graph.items():
+        degree[point] = len(neighbors)
     lengths = np.zeros(component_count + 1)
-    # Four offsets enumerate each undirected 8-neighbor edge exactly once.
-    for dy, dx in ((0, 1), (1, 0), (1, 1), (1, -1)):
-        target = points + [dy, dx]
-        inside = ((target >= 0) & (target < np.array(skeleton.shape))).all(axis=1)
-        source, target = points[inside], target[inside]
-        connected = skeleton[tuple(target.T)]
-        if dy and dx:
-            connected &= ~(
-                skeleton[source[:, 0] + dy, source[:, 1]]
-                | skeleton[source[:, 0], source[:, 1] + dx]
-            )
-        source, target = source[connected], target[connected]
-        degree[tuple(source.T)] += 1
-        degree[tuple(target.T)] += 1
-        edge_length = np.hypot(dy * pixel_height_nm, dx * pixel_width_nm)
-        lengths += np.bincount(
-            labels[tuple(source.T)],
-            weights=np.full(len(source), edge_length),
-            minlength=component_count + 1,
-        )
+    for path, physical_path in zip(
+        centerlines.paths, centerlines.physical_paths, strict=True
+    ):
+        lengths[labels[tuple(path[0])]] += np.linalg.norm(
+            np.diff(physical_path, axis=0), axis=1
+        ).sum()
 
     endpoints = np.flatnonzero(degree[tuple(points.T)] <= 1)
     endpoint_points = points[endpoints]
@@ -550,12 +514,14 @@ def plot_fragment_lengths(ax, continuity):
         fragments = record["fragments"]
         lengths_um = np.array([f["length_nm"] for f in fragments]) / 1000
         censored = np.array([f["boundary_censored"] for f in fragments], dtype=bool)
-        jitter = 0.12 * np.sin(np.arange(len(fragments)) * 2.4)
+        if i % 2 == 0:
+            ax.axvspan(i - 0.5, i + 0.5, color="slategray", alpha=0.08, zorder=0)
+        jitter = 0.23 * np.sin(np.arange(len(fragments)) * 2.4)
         ax.scatter(
             i + jitter[~censored],
             lengths_um[~censored],
             color="purple",
-            s=28,
+            s=18,
             alpha=0.8,
             zorder=3,
         )
@@ -564,20 +530,10 @@ def plot_fragment_lengths(ax, continuity):
             lengths_um[censored],
             color="darkorange",
             marker="^",
-            s=32,
+            s=22,
             alpha=0.8,
             zorder=3,
         )
-        for xpos, length in zip(
-            i + jitter[censored], lengths_um[censored], strict=True
-        ):
-            ax.annotate(
-                "",
-                (xpos, length),
-                xytext=(0, 12),
-                textcoords="offset points",
-                arrowprops={"arrowstyle": "<-", "color": "darkorange", "lw": 0.8},
-            )
         if len(fragments):
             ax.plot(
                 i,
@@ -588,19 +544,10 @@ def plot_fragment_lengths(ax, continuity):
                 markeredgewidth=2,
                 zorder=4,
             )
-        ax.text(
-            i,
-            0.98,
-            f"{int(censored.sum())}/{len(fragments)}",
-            transform=ax.get_xaxis_transform(),
-            va="top",
-            ha="center",
-            fontsize=8,
-        )
     ax.margins(y=0.18)
     ax.set_ylim(bottom=0)
     ax.set(
-        title="(d) Fragment lengths: ↑ denotes a lower bound\nTop labels: near-edge / total fragments",
+        title="(d) Observed fragment lengths · triangles denote lower bounds",
         ylabel="Observed centerline length (µm)",
     )
     ax.legend(
@@ -632,8 +579,10 @@ def plot_fragment_lengths(ax, continuity):
             ),
         ],
         fontsize="small",
-        loc="upper right",
-        bbox_to_anchor=(1, 0.9),
+        loc="lower left",
+        bbox_to_anchor=(0, 1.01),
+        ncol=3,
+        frameon=False,
     )
 
 
@@ -659,6 +608,66 @@ def summarize_measurements(measurements):
             "rejected_detected": width_statistics(rejected),
             "all_detected": width_statistics(detected),
         },
+    }
+
+
+def compact_report(input_data, config, images):
+    """Serialize report-level values only; feature geometry stays transient/CSV.
+
+    Length statistics describe observed lengths, including censored lower bounds,
+    not an estimate of the full length distribution.
+    """
+    records = {}
+    for image_id, record in images.items():
+        item = {
+            key: record[key]
+            for key in ("image_id", "input", "status", "error", "counts", "output")
+            if key in record
+        }
+        # Annotations without a raw partner still need input provenance.
+        item.setdefault("input", {"annotation": record.get("annotation")})
+        if "profiles" in record:
+            item["profiles"] = {
+                key: value
+                for key, value in record["profiles"].items()
+                if key != "accepted_fraction_of_detected"
+            }
+            item["statistics"] = {
+                "accepted": {
+                    key: record["statistics"]["accepted"][key]
+                    for key in ("count", "mean_nm", "median_nm", "sigma_nm")
+                }
+            }
+        continuity = record["annotation_continuity"]
+        item["annotation_continuity"] = {
+            key: continuity[key]
+            for key in (
+                "connection_distance_nm",
+                "connected_component_count",
+                "fragment_count",
+                "interior_fragment_count",
+                "boundary_censored_count",
+                "boundary_censored_fraction",
+                "full_length_lower_bounds",
+            )
+        }
+        item["annotation_continuity"]["observed_length_statistics"] = {
+            key: continuity["observed_length_statistics"][key]
+            for key in ("count", "mean_nm", "median_nm", "sigma_nm", "min_nm", "max_nm")
+        }
+        records[image_id] = item
+    return {
+        "input": {
+            **input_data,
+            "analyzed_image_count": sum(
+                r["status"] == "complete" for r in images.values()
+            ),
+            "failed_or_missing_image_count": sum(
+                r["status"] != "complete" for r in images.values()
+            ),
+        },
+        "config": config,
+        "images": records,
     }
 
 
@@ -744,7 +753,6 @@ def plot_image_report(source, annotation, measurements, sampling):
     if annotation.image.any():
         ax.contour(annotation.image, levels=[0.5], colors=["cyan"], linewidths=0.5)
     ax.set(title="(a) Raw source + annotation (cyan)", xlabel="x (px)", ylabel="y (px)")
-
     ax = axes[0, 1]
     ax.imshow(source.image, cmap="gray")
     for accepted in (False, True):
@@ -838,9 +846,16 @@ def plot_batch_comparison(images):
     records = [
         record for record in images.values() if "annotation_continuity" in record
     ]
-    fig, axes = plt.subplots(2, 2, figsize=(14, 10), constrained_layout=True)
+    fig = plt.figure(figsize=(max(14, 0.48 * len(records)), 15), layout="constrained")
+    grid = fig.add_gridspec(3, 2, height_ratios=[1, 1, 1.7])
+    axes = [
+        fig.add_subplot(grid[0, 0]),
+        fig.add_subplot(grid[0, 1]),
+        fig.add_subplot(grid[1, :]),
+        fig.add_subplot(grid[2, :]),
+    ]
     if not records:
-        for ax in axes.flat:
+        for ax in axes:
             ax.text(
                 0.5,
                 0.5,
@@ -859,27 +874,28 @@ def plot_batch_comparison(images):
     def values(key):
         return np.array([s[key] if s[key] is not None else np.nan for s in stats])
 
-    ax = axes[0, 0]
+    ax = axes[0]
     fractions = [r.get("profiles", {}).get("accepted_fraction") for r in records]
     heights = [100 * f if f is not None else 0 for f in fractions]
     ax.bar(x, heights, color="teal")
-    for i, record in enumerate(records):
-        p = record.get("profiles")
-        label = (
-            f"{p['accepted']}/{p['total']}"
-            if p and p["total"]
-            else "N/A (no profiles)"
-            if p
-            else "N/A (no width analysis)"
+    missing = [i for i, fraction in enumerate(fractions) if fraction is None]
+    if missing:
+        ax.scatter(
+            missing,
+            np.zeros(len(missing)),
+            marker="x",
+            color="gray",
+            label="No width profiles",
+            zorder=3,
         )
-        ax.text(i, heights[i] + 1, label, ha="center", fontsize=8)
+        ax.legend(loc="lower left", bbox_to_anchor=(0, 1.01), frameon=False)
     ax.set(
         title="(a) Accepted / all attempted profiles",
         ylabel="Accepted (%)",
-        ylim=(0, 112),
+        ylim=(0, 105),
     )
 
-    ax = axes[0, 1]
+    ax = axes[1]
     ax.plot(x, values("median_nm"), "o-", label="Median")
     ax.errorbar(
         x,
@@ -890,9 +906,9 @@ def plot_batch_comparison(images):
         label="Mean ± population σ",
     )
     ax.set(title="(b) Accepted width location and spread", ylabel="Width (nm)")
-    ax.legend()
+    ax.legend(loc="lower left", bbox_to_anchor=(0, 1.01), ncol=2, frameon=False)
 
-    ax = axes[1, 0]
+    ax = axes[2]
     continuity = [r["annotation_continuity"] for r in records]
     raw_counts = [c["connected_component_count"] for c in continuity]
     fragment_counts = [c["fragment_count"] for c in continuity]
@@ -910,31 +926,28 @@ def plot_batch_comparison(images):
         color="purple",
         label="After endpoint-distance joining",
     )
-    for i, count in enumerate(fragment_counts):
-        ax.annotate(
-            str(count),
-            (i + 0.18, count),
-            xytext=(0, 3),
-            textcoords="offset points",
-            ha="center",
-            fontsize=8,
-        )
     threshold = continuity[0]["connection_distance_nm"]
     ax.set(
         title=f"(c) Annotation fragments · connection threshold {threshold:g} nm",
         ylabel="Number of fragments",
     )
-    ax.legend()
+    ax.legend(loc="lower left", bbox_to_anchor=(0, 1.01), ncol=2, frameon=False)
 
-    plot_fragment_lengths(axes[1, 1], continuity)
-    for ax in axes.flat:
-        ax.set_xticks(x, labels)
+    plot_fragment_lengths(axes[3], continuity)
+    for ax in axes:
+        ax.set_xticks(x, labels, rotation=90 if len(records) > 16 else 0)
+        ax.tick_params(axis="x", labelsize=9)
+        ax.set_xlim(-0.6, len(records) - 0.4)
+        ax.grid(axis="y", alpha=0.2)
+        ax.set_axisbelow(True)
+        # A fixed point offset stays clear of the legend at any panel height.
+        ax.set_title(ax.get_title(), y=1.0, pad=40 if ax.get_legend() else 10)
         ax.set_xlabel("TEM image ID")
     fig.suptitle("Annotated TEM images — accepted widths and annotation fragmentation")
     return fig
 
 
-def analyze_image(source, annotation, sampling, tracking):
+def analyze_image(source, annotation, sampling, tracking, centerlines=None):
     """Check registration and run the unchanged boundary tracker."""
     for original, annotated in (
         (source.x_nm, annotation.x_nm),
@@ -955,20 +968,29 @@ def analyze_image(source, annotation, sampling, tracking):
         pixel_height_nm=source.pixel_height_nm,
         sampling=sampling,
         tracking=tracking,
+        centerlines=centerlines,
     )
     return measurements
 
 
-def main(config_path=CONFIG_PATH):
+def masked_image_analysis(config_path=CONFIG_PATH):
     config_path = Path(config_path).resolve()
     config = load_config(config_path)
     sampling = SamplingParameters(**config["sampling"])
     tracking = TrackingParameters(**config["tracking"])
+    preprocessing = CenterlineParameters(**config.get("centerline_preprocessing", {}))
     connection_distance_nm = config["annotation_continuity"]["connection_distance_nm"]
     data_dir = (config_path.parent / config["data_dir"]).resolve()
     output_dir = (config_path.parent / config["output_dir"]).resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
-    dataset = NexusImageDataset(data_dir)
+    prediction_dir = config.get("prediction_dir")
+    dataset = (
+        PredictionImageDataset(
+            data_dir, (config_path.parent / prediction_dir).resolve()
+        )
+        if prediction_dir
+        else NexusImageDataset(data_dir)
+    )
 
     import matplotlib
 
@@ -977,7 +999,6 @@ def main(config_path=CONFIG_PATH):
     import matplotlib.pyplot as plt
 
     images = {}
-    counts = Counter()
     for index, image_id in enumerate(sorted(dataset.annotations), start=1):
         annotation = dataset.annotations[image_id]
         print(
@@ -989,11 +1010,19 @@ def main(config_path=CONFIG_PATH):
             "counts": {},
         }
         images[str(image_id)] = record
+        centerlines = prepare_centerlines(
+            annotation.image,
+            pixel_width_nm=annotation.pixel_width_nm,
+            pixel_height_nm=annotation.pixel_height_nm,
+            parameters=preprocessing,
+            boundary_margin_nm=connection_distance_nm,
+        )
         record["annotation_continuity"] = measure_annotation_fragments(
             annotation.image,
             pixel_width_nm=annotation.pixel_width_nm,
             pixel_height_nm=annotation.pixel_height_nm,
             connection_distance_nm=connection_distance_nm,
+            centerlines=centerlines,
         )
         if image_id not in dataset.images:
             record.update(
@@ -1013,7 +1042,9 @@ def main(config_path=CONFIG_PATH):
             "annotation_pixels": int(np.count_nonzero(np.asarray(annotation.image))),
         }
         try:
-            measurements = analyze_image(source, annotation, sampling, tracking)
+            measurements = analyze_image(
+                source, annotation, sampling, tracking, centerlines=centerlines
+            )
         except (ValueError, OSError) as exc:
             record.update(status="error", error=str(exc))
             print(f"  Failed: {exc}", flush=True)
@@ -1034,51 +1065,21 @@ def main(config_path=CONFIG_PATH):
             "csv": stem.with_suffix(".csv").name,
             "png": stem.with_suffix(".png").name,
         }
-        counts.update(record["counts"])
         p = record["profiles"]
         print(
             f"  Accepted {p['accepted']}/{p['total']}; detected {p['detected']}",
             flush=True,
         )
 
-    summary = {
-        "input": {
+    summary = compact_report(
+        {
             "data_dir": str(data_dir),
             "source_image_count": len(dataset.images),
             "annotated_image_ids": sorted(dataset.annotations),
         },
-        "config": config,
-        "method": "tracked",
-        "counts": dict(counts),
-        "analyzed_image_count": sum(r["status"] == "complete" for r in images.values()),
-        "failed_or_missing_image_count": sum(
-            r["status"] != "complete" for r in images.values()
-        ),
-        "definitions": {
-            "detected": "Finite positive candidate width, including low_support and search_limit.",
-            "accepted": "Detected width with status ok.",
-            "accepted_fraction": "Accepted / all attempted profiles, including profiles without a width.",
-            "statistics": "Raw width samples in nm, not histogram-bin heights. Accepted-only unless labeled otherwise.",
-            "sigma_nm": "Population standard deviation (ddof=0); not a Gaussian fit or standard error.",
-            "continuity_panel": "All sampled thickness paths concatenated by feature_id; no connections across path breaks.",
-            "annotation_fragments": "Full annotation skeleton, without thickness path pruning. Disconnected components join transitively when an endpoint of either is within connection_distance_nm (inclusive) of any point of the other.",
-            "fragment_length_nm": "Sum of observed unique pixel-graph edge lengths, calibrated for x/y pixel sizes; branches counted once, closed loops retained. Diagonal shortcuts beside orthogonal edges omitted. An isolated pixel has zero length.",
-            "fragment_bridges": "Minimum spanning set of eligible endpoint-to-point links. Virtual gaps are excluded from length_nm and included only in length_with_bridges_nm.",
-            "fragment_boundary_censoring": "Any original component endpoint within the connection threshold (inclusive) of the image frame flags the whole joined fragment as boundary-censored. Distance is to the outermost pixel-center lines (row 0/H-1, col 0/W-1), in physical nm. Closed loops without endpoints are not flagged by this endpoint-only criterion.",
-            "fragment_observed_statistics": "Descriptive statistics of observed lengths only. Near-edge lengths are lower bounds, not complete lengths. Interior-only statistics describe a selected subset, not the full population.",
-            "fragment_full_length_lower_bounds": "Observed mean, median and total are lower bounds on the corresponding full lengths of these same sampled fragments (assuming each observed length does not exceed its full length). No full-length sigma estimate or population inference is supplied.",
-        },
-        "images": images,
-    }
-    fragments = [
-        fragment
-        for r in images.values()
-        for fragment in r["annotation_continuity"]["fragments"]
-    ]
-    summary["annotation_continuity"] = {
-        "connection_distance_nm": connection_distance_nm,
-        **summarize_fragment_lengths(fragments),
-    }
+        config,
+        images,
+    )
     summary_path = output_dir / "thickness_summary.json"
     summary_path.write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n")
     comparison = plot_batch_comparison(images)
@@ -1087,11 +1088,11 @@ def main(config_path=CONFIG_PATH):
         plt.show()
     plt.close(comparison)
     print(
-        f"Saved {summary['analyzed_image_count']} image reports, {summary_path.name} and thickness_comparison.png to {output_dir}",
+        f"Saved {summary['input']['analyzed_image_count']} image reports, {summary_path.name} and thickness_comparison.png to {output_dir}",
         flush=True,
     )
     return summary
 
 
 if __name__ == "__main__":
-    main()
+    masked_image_analysis()
